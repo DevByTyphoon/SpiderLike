@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://cdhcu2i58pyqc"]
+
+[ext_resource type="PackedScene" uid="uid://hvrga87r4mmu" path="res://Player.tscn" id="1_ig7tw"]
+
+[node name="Main" type="Node" unique_id=577439004]
+
+[node name="Floor" type="Node" parent="." unique_id=1691141785]
+
+[node name="Polygon2D" type="Polygon2D" parent="Floor" unique_id=1234568770]
+position = Vector2(13, -32)
+polygon = PackedVector2Array(79, -37, 64, 2, 35, -41, 77, -39)
+
+[node name="Polygon2D2" type="Polygon2D" parent="Floor" unique_id=1591018177]
+position = Vector2(-122, -19)
+polygon = PackedVector2Array(79, -37, 91, 53, 64, 2, 35, -41, 77, -39)
+
+[node name="CharacterBody2D" parent="." unique_id=2098768805 instance=ExtResource("1_ig7tw")]

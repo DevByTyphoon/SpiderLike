@@ -1,0 +1,23 @@
+[gd_scene format=3 uid="uid://hvrga87r4mmu"]
+
+[ext_resource type="Script" uid="uid://d0dghhby58jqi" path="res://character_body_2d.gd" id="1_xhfnw"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_kla3n"]
+
+[node name="CharacterBody2D" type="CharacterBody2D" unique_id=2098768805]
+motion_mode = 1
+script = ExtResource("1_xhfnw")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1295171214]
+position = Vector2(7, 0)
+shape = SubResource("RectangleShape2D_kla3n")
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=89128595]
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="Body" type="Node2D" parent="." unique_id=1872531391]
+
+[node name="Polygon2D3" type="Polygon2D" parent="Body" unique_id=180462497]
+color = Color(0, 0.71375364, 0.11784197, 1)
+polygon = PackedVector2Array(-1, -11, -1, 10, 16, -1)
