@@ -50,14 +50,18 @@ func _physics_process(delta):
 	match state:
 		State.CREEP:
 			face(to_player, delta)
-			var goal := (to_player.normalized() + spread_out()).limit_length(1.0)
+			var goal := to_player.normalized()
+			if to_player.length() < 150.0:
+				goal *= -0.5
+			goal = (goal + spread_out()).limit_length(1.0)
 			velocity = velocity.move_toward(goal * creep_speed, 1500.0 * delta)
-			if to_player.length() < leap_range:
+			if to_player.length() < leap_range and can_leap():
+				leaps_left = extra_leaps
 				change_state(State.CROUCH, crouch_time)
 		State.CROUCH:
 			velocity = velocity.move_toward(Vector2.ZERO, 2500.0 * delta)
 			if state_left > lock_time:
-				face(to_player, delta)
+				face(to_player + player.velocity * aim_ahead, delta)
 			elif state_left > 0.0:
 				if not $Body/Fangs.is_open:
 					$Body/Fangs.open_wide(0.5)
@@ -75,7 +79,11 @@ func _physics_process(delta):
 			if state_left <= 0.0:
 				velocity = forward * 150.0
 				close_fangs()
-				change_state(State.REST, rest_time)
+				if leaps_left > 0:
+					leaps_left -= 1
+					change_state(State.CROUCH, lock_time + 0.2)
+				else:
+					change_state(State.REST, rest_time)
 		State.REST:
 			velocity = velocity.move_toward(Vector2.ZERO, 2500.0 * delta)
 			if state_left <= 0.0:
@@ -182,3 +190,19 @@ func spread_out() -> Vector2:
 		if closeness > 0.0:
 			push += away.normalized() * closeness * 1.5
 	return push
+# --- TURNS ---
+
+@export var max_leapers := 2
+
+func can_leap() -> bool:
+	var busy := 0
+	for other in get_tree().get_nodes_in_group("enemies"):
+		if other != self and other.state in [State.CROUCH, State.LEAP]:
+			busy += 1
+	return busy < max_leapers
+	
+# --- HARD MODE ---
+
+@export var aim_ahead := 0.25
+@export var extra_leaps := 1
+var leaps_left := 0

@@ -13,6 +13,11 @@ size = Vector2(14.5, 21.5)
 collision_layer = 2
 motion_mode = 1
 script = ExtResource("1_u17jq")
+creep_speed = 170.0
+crouch_time = 0.4
+leap_speed = 1000.0
+rest_time = 0.45
+max_leapers = 3
 
 [node name="Body" type="Node2D" parent="." unique_id=136447555]
 

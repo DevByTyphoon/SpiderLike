@@ -8,7 +8,7 @@ radius = 15.132746
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_kla3n"]
 
-[node name="CharacterBody2D" type="CharacterBody2D" unique_id=2098768805]
+[node name="Player" type="CharacterBody2D" unique_id=2098768805]
 motion_mode = 1
 script = ExtResource("1_xhfnw")
 charge_time = 0.5
