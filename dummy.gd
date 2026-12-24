@@ -46,6 +46,7 @@ func flash():
 	$Polygon2D.color = normal_color
 
 func die():
+	get_tree().call_group("player", "on_kill")
 	hide()
 	$CollisionShape2D.set_deferred("disabled", true)
 	velocity = Vector2.ZERO

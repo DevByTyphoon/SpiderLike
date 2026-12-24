@@ -5,6 +5,10 @@ extends CharacterBody2D
 @export var friction := 3600.0
 @export var turn_accel := 6000.0
 
+@export var dodge_speed := 1100.0
+@export var dodge_time := 0.2
+@export var dodge_cooldown := 0.45
+
 @export var bite_damage := 1
 @export var bite_time := 0.1
 @export var bite_cooldown := 0.3
@@ -19,8 +23,11 @@ extends CharacterBody2D
 @onready var sprite: Polygon2D = $Body/Polygon2D
 @onready var rest_scale := sprite.scale
 @onready var rest_position := sprite.position
+@onready var rest_rotation := sprite.rotation
 @onready var rest_color := sprite.color
 var ghost_wait := 0.0
+var dust_wait := 0.0
+var step_time := 0.0
 
 var bite_left := 0.0
 var cooldown_left := 0.0
@@ -33,27 +40,77 @@ var held_time := 0.0
 var charge := 0.0
 var current_damage := 1
 
+var dodge_left := 0.0
+var dodge_wait := 0.0
+var dodge_buffer := 0.0
+var dodge_direction := Vector2.RIGHT
+
+func _ready():
+	add_to_group("player")
+
 func _physics_process(delta):
 	lunge_left -= delta
+	update_dodge(delta)
+
 	var input := Input.get_vector("left", "right", "up", "down")
 	if lunge_left > 0.0:
 		input = Vector2.ZERO
 
-	var rate := accel
-	if input == Vector2.ZERO:
-		rate = friction
-	elif input.dot(velocity) < 0:
-		rate = turn_accel
-	velocity = velocity.move_toward(input * max_speed, rate * delta)
+	if dodge_left > 0.0:
+		velocity = dodge_direction * lerpf(max_speed, dodge_speed, dodge_left / dodge_time)
+	else:
+		var rate := accel
+		if input == Vector2.ZERO:
+			rate = friction
+		elif input.dot(velocity) < 0:
+			rate = turn_accel
+		velocity = velocity.move_toward(input * max_speed, rate * delta)
 	move_and_slide()
 
-	if lunge_left <= 0.0:
+	if lunge_left <= 0.0 and dodge_left <= 0.0:
 		var target := (get_global_mouse_position() - global_position).angle()
 		$Body.rotation = lerp_angle($Body.rotation, target, 1.0 - exp(-25.0 * delta))
 
 	update_bite(delta)
 	update_look(delta)
 	queue_redraw()
+
+# --- DODGE ---
+
+func update_dodge(delta):
+	dodge_wait -= delta
+	dodge_buffer -= delta
+	if dodge_left > 0.0:
+		dodge_left -= delta
+		if dodge_left <= 0.0:
+			velocity = dodge_direction * max_speed
+
+	if Input.is_action_just_pressed("dodge"):
+		dodge_buffer = 0.1
+	if dodge_buffer > 0.0 and dodge_wait <= 0.0 and lunge_left <= 0.0:
+		start_dodge()
+
+func start_dodge():
+	dodge_buffer = 0.0
+	dodge_left = dodge_time
+	dodge_wait = dodge_cooldown
+	charging = false
+	dodge_direction = Input.get_vector("left", "right", "up", "down").normalized()
+	if dodge_direction == Vector2.ZERO:
+		dodge_direction = Vector2.RIGHT.rotated($Body.rotation)
+	$Body.rotation = dodge_direction.angle()
+	sprite.scale = rest_scale * stretch_along(dodge_direction, 0.5)
+	Juice.play("swing", 1.6, -6.0)
+	Juice.burst(global_position, -dodge_direction, 12, Color.LIGHT_GRAY, 25.0, 0.6)
+	Juice.shake(0.25)
+
+func is_invincible() -> bool:
+	return dodge_left > 0.0
+
+func on_kill():
+	dodge_wait = 0.0
+
+# --- BITE ---
 
 func update_bite(delta):
 	cooldown_left -= delta
@@ -84,6 +141,8 @@ func update_bite(delta):
 		$Body/Fangs.snap_shut()
 
 func start_bite():
+	if dodge_left > 0.0:
+		$Body.rotation = (get_global_mouse_position() - global_position).angle()
 	Juice.play("swing", lerpf(1.2, 0.8, charge), -8.0)
 	buffer_left = 0.0
 	cooldown_left = bite_cooldown
@@ -98,8 +157,11 @@ func start_bite():
 		velocity = direction * speed
 		lunge_left = speed / friction
 		bite_left = maxf(bite_time, lunge_left)
+	elif dodge_left > 0.0:
+		velocity = direction * lunge_speed * 2.0
 	else:
 		velocity += direction * lunge_speed
+	dodge_left = 0.0
 
 	$Body/Fangs.open_wide(charge)
 	if charge <= 0.0:
@@ -110,6 +172,8 @@ func get_charge() -> float:
 
 func get_lunge_speed(amount: float) -> float:
 	return lerpf(lunge_speed, charged_lunge_speed, amount)
+
+# --- LOOKS ---
 
 func _draw():
 	if not charging or get_charge() <= 0.0:
@@ -123,18 +187,49 @@ func _draw():
 		spot += 14.0
 	draw_circle(direction * distance, 6.0, Color.WHITE)
 
+func stretch_along(direction: Vector2, amount: float) -> Vector2:
+	var local := direction.rotated(-$Body.rotation)
+	var side := local.x * local.x - local.y * local.y
+	return Vector2(1.0 + amount * side, 1.0 - amount * side)
+
 func update_look(delta):
+	var speed := minf(velocity.length() / max_speed, 1.0)
 	var amount := get_charge() if charging else 0.0
-	var shape := Vector2.ONE.lerp(Vector2(0.7, 1.25), amount)
+
+	# Shape
+	var shape := stretch_along(velocity.normalized(), 0.15 * speed)
 	if lunge_left > 0.0:
 		shape = Vector2(1.4, 0.7)
+	elif dodge_left > 0.0:
+		shape = stretch_along(dodge_direction, 0.4)
+	elif amount > 0.0:
+		shape = Vector2.ONE.lerp(Vector2(0.7, 1.25), amount)
 	sprite.scale = sprite.scale.lerp(rest_scale * shape, 1.0 - exp(-20.0 * delta))
 
+	# Scuttle and tremble
+	step_time += delta * speed
+	sprite.rotation = rest_rotation + sin(step_time * 35.0) * 0.1 * speed
 	var tremble := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * amount * 2.5
 	sprite.position = rest_position + tremble
-	sprite.color = Color.WHITE if amount >= 1.0 else rest_color
 
+	# Color
+	sprite.color = Color.WHITE if amount >= 1.0 else rest_color
+	sprite.modulate.a = 0.4 if dodge_left > 0.0 else 1.0
+
+	# Dust on hard turns
+	dust_wait -= delta
+	var input := Input.get_vector("left", "right", "up", "down")
+	if input.dot(velocity) < 0.0 and dust_wait <= 0.0:
+		dust_wait = 0.15
+		Juice.burst(global_position, velocity.normalized(), 6, Color.LIGHT_GRAY, 30.0, 0.4)
+
+	# Camera leans toward your aim and movement
+	var aim := (get_global_mouse_position() - global_position) * 0.15
+	var goal := (aim + velocity * 0.1).limit_length(70.0)
+	$Camera2D.position = $Camera2D.position.lerp(goal, 1.0 - exp(-6.0 * delta))
+
+	# Ghost trail
 	ghost_wait -= delta
-	if lunge_left > 0.0 and ghost_wait <= 0.0:
+	if (lunge_left > 0.0 or dodge_left > 0.0) and ghost_wait <= 0.0:
 		ghost_wait = 0.03
 		Juice.ghost(sprite)
