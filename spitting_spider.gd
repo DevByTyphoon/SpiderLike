@@ -14,6 +14,8 @@ var circle_side := 1.0 if randf() < 0.5 else -1.0
 func _init():
 	max_health = 2
 	normal_color = GREEN
+	eye_spots = [Vector2(10.5, -4), Vector2(10.5, 4)]
+	eye_shine = Color("f2ffc4")
 
 func _physics_process(delta):
 	if dead or delta <= 0.0:
@@ -24,6 +26,8 @@ func _physics_process(delta):
 			return
 		add_collision_exception_with(player)
 
+	if rise(delta):
+		return
 	state_left -= delta
 	reload_left -= delta
 	var to_player := player.global_position - global_position
@@ -56,9 +60,13 @@ func _physics_process(delta):
 
 	move_and_slide()
 	update_look(delta)
+
+	# The head swells up with glue before it spits
+	var glow := 1.0 - aim_left / spit_time if aim_left > 0.0 else 0.0
+	flair.anger = glow
+	$Body/Look/Head.scale = Vector2.ONE * (1.0 + 0.22 * glow)
 	if flash_left <= 0.0:
-		var glow := 1.0 - aim_left / spit_time if aim_left > 0.0 else 0.0
-		set_tint(GREEN, 0.35 + 0.5 * glow)
+		set_tint(Color("f2ffc4"), 0.6 * glow)
 	queue_redraw()
 
 func spit():
@@ -70,6 +78,7 @@ func spit():
 	glue.position = global_position + forward * 30.0
 	get_tree().current_scene.add_child(glue)
 	velocity = -forward * 220.0
+	sprite.scale = rest_scale * Vector2(0.65, 1.3)
 	Juice.play("swing", 0.6)
 	Juice.burst(glue.position, forward, 8, Color("d8e8b0"), 25.0, 0.6)
 

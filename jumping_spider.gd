@@ -1,14 +1,18 @@
 extends CharacterBody2D
 
+const Flair := preload("res://flair.gd")
+
 enum State { CREEP, CROUCH, LEAP, REST }
 
 @export var max_health := 3
 @export var creep_speed := 110.0
-@export var leap_range := 220.0
+@export var leap_range := 300.0
 @export var crouch_time := 0.5
 @export var lock_time := 0.2
-@export var leap_speed := 850.0
-@export var leap_time := 0.3
+@export var leap_time := 0.42
+@export var leap_far := 340.0
+@export var leap_high := 90.0
+@export var land_radius := 56.0
 @export var rest_time := 0.7
 
 @onready var sprite: Node2D = $Body/Look
@@ -26,8 +30,23 @@ var ghost_wait := 0.0
 var step_time := 0.0
 var dead := false
 
+var eye_spots := [Vector2(9.5, -3.5), Vector2(9.5, 3.5)]
+var eye_shine := Color("ff5040")
+var flair: Node2D
+var body_size := randf_range(0.92, 1.1)
+var strafe := 1.0 if randf() < 0.5 else -1.0
+var rising := RISE_TIME
+var drip_wait := 0.0
+var height := 0.0
+var leap_from := Vector2.ZERO
+var leap_to := Vector2.ZERO
+var marker
+
+const RISE_TIME := 0.4
+
 func _ready():
 	add_to_group("enemies")
+	material = Juice.bright
 	collision_layer = 2
 	collision_mask = 3
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
@@ -36,6 +55,7 @@ func _ready():
 	set_circle($CollisionShape2D, 16.0)
 	set_circle($HitArea/CollisionShape2D, 18.0)
 	$Body/Fangs.position = Vector2(24, 0)
+	$Body/Fangs.tint = Color("ff4030")
 
 	var shader := Shader.new()
 	shader.code = """
@@ -52,6 +72,22 @@ void fragment() {
 	for part in sprite.get_children():
 		part.use_parent_material = true
 
+	flair = Flair.new()
+	$Body.add_child(flair)
+	flair.setup(sprite, eye_spots, eye_shine, true)
+	$Body.scale = Vector2(0.15, 0.15)
+	creep_speed *= randf_range(0.88, 1.12)
+
+func rise(delta) -> bool:
+	# Climbing out of the burrow. It can't do anything until it's out
+	if rising <= 0.0:
+		return false
+	rising -= delta
+	var out := clampf(1.0 - rising / RISE_TIME, 0.0, 1.0)
+	$Body.scale = Vector2.ONE * body_size * maxf(out + sin(out * PI) * 0.25, 0.15)
+	velocity = Vector2.ZERO
+	return true
+
 func set_circle(shape: CollisionShape2D, radius: float):
 	var circle := CircleShape2D.new()
 	circle.radius = radius
@@ -61,6 +97,7 @@ func set_circle(shape: CollisionShape2D, radius: float):
 func set_tint(color: Color, amount: float):
 	sprite.material.set_shader_parameter("tint", color)
 	sprite.material.set_shader_parameter("amount", amount)
+
 func _physics_process(delta):
 	if dead:
 		return
@@ -70,6 +107,8 @@ func _physics_process(delta):
 			return
 		add_collision_exception_with(player)
 
+	if rise(delta):
+		return
 	state_left -= delta
 	var to_player := player.global_position - global_position
 	var forward := Vector2.RIGHT.rotated($Body.rotation)
@@ -80,6 +119,8 @@ func _physics_process(delta):
 			var goal := to_player.normalized()
 			if to_player.length() < 150.0:
 				goal *= -0.5
+			if to_player.length() < 280.0:
+				goal += to_player.normalized().orthogonal() * strafe * 0.7
 			goal = (goal + spread_out()).limit_length(1.0)
 			velocity = velocity.move_toward(goal * creep_speed, 1500.0 * delta)
 			if to_player.length() < leap_range and can_leap():
@@ -92,21 +133,31 @@ func _physics_process(delta):
 			elif state_left > 0.0:
 				if not $Body/Fangs.is_open:
 					$Body/Fangs.open_wide(0.5)
+					plan_leap()
 			else:
+				leap_from = global_position
 				change_state(State.LEAP, leap_time)
 				Juice.play("swing", 0.7)
 				Juice.shake(0.2)
 				Juice.burst(global_position, -forward, 14, Color.LIGHT_GRAY, 25.0, 0.8)
 		State.LEAP:
-			velocity = forward * leap_speed
-			for body in $HitArea.get_overlapping_bodies():
-				if body.has_method("take_hit"):
-					if body.take_hit(1, forward * 600.0):
-						$Body/Fangs.snap_shut()
+			velocity = (leap_to - leap_from) / leap_time
+			# It sails over you at the top of the arc, and only hits when it's low
+			if height < leap_high * 0.5:
+				for body in $HitArea.get_overlapping_bodies():
+					if body.has_method("take_hit"):
+						chomp(body, forward)
 			if state_left <= 0.0:
-				velocity = forward * 150.0
+				velocity = forward * 80.0
+				if player.global_position.distance_to(global_position) < land_radius:
+					chomp(player, (player.global_position - global_position).normalized())
 				close_fangs()
-				if leaps_left > 0:
+				Juice.land(global_position)
+				Juice.shake(0.15)
+				sprite.scale = rest_scale * Vector2(0.75, 1.35)
+				if state != State.LEAP:
+					pass  # it got countered on landing, so it stays stunned
+				elif leaps_left > 0:
 					leaps_left -= 1
 					change_state(State.CROUCH, lock_time + 0.2)
 				else:
@@ -119,10 +170,31 @@ func _physics_process(delta):
 	move_and_slide()
 	update_look(delta)
 	queue_redraw()
+
 func change_state(new_state: State, time: float):
 	state = new_state
 	state_left = time
 	collision_mask = 1 if state == State.LEAP else 3
+	if state != State.LEAP and is_instance_valid(marker):
+		marker.queue_free()
+
+func plan_leap():
+	# Pick a landing spot, mark it on the floor, and stick to it
+	var way: Vector2 = player.global_position + player.velocity * aim_ahead - global_position
+	if way.length() < 1.0:
+		way = Vector2.RIGHT.rotated($Body.rotation)
+	leap_to = global_position + way.normalized() * clampf(way.length(), 110.0, leap_far)
+	var room = Juice.get_room()
+	if room != null and "half" in room:
+		var limit: Vector2 = room.half - Vector2(30, 30)
+		leap_to = leap_to.clamp(-limit, limit)
+	$Body.rotation = (leap_to - global_position).angle()
+	marker = Juice.landing_mark(leap_to, land_radius, lock_time + leap_time)
+
+func chomp(body, direction: Vector2):
+	if body.take_hit(1, direction * 600.0):
+		$Body/Fangs.blood = 1.0
+		$Body/Fangs.snap_shut()
 
 func face(direction: Vector2, delta: float):
 	$Body.rotation = lerp_angle($Body.rotation, direction.angle(), 1.0 - exp(-12.0 * delta))
@@ -137,14 +209,15 @@ func _draw():
 	if state != State.CROUCH or dead:
 		return
 	var ready_amount := clampf(1.0 - state_left / crouch_time, 0.0, 1.0)
-	var distance := leap_speed * leap_time * ready_amount
 	var direction := Vector2.RIGHT.rotated($Body.rotation)
+	var distance := leap_far * 0.7 * ready_amount
+	if state_left <= lock_time:
+		distance = leap_to.distance_to(global_position)
 	var color := Color.WHITE if state_left <= lock_time else Color.RED
 	var spot := 14.0
 	while spot < distance:
 		draw_circle(direction * spot, 3.0, color)
 		spot += 14.0
-	draw_circle(direction * distance, 6.0, color)
 
 func update_look(delta):
 	var speed := minf(velocity.length() / creep_speed, 1.0)
@@ -170,13 +243,30 @@ func update_look(delta):
 		ghost_wait = 0.03
 		Juice.ghost(sprite)
 
+	# Leaps arc through the air, while the shadow stays on the ground
+	if state == State.LEAP:
+		height = leap_high * sin(PI * clampf(1.0 - state_left / leap_time, 0.0, 1.0))
+	else:
+		height = move_toward(height, 0.0, 700.0 * delta)
+	$Body.position = Vector2(0, -height)
+	$Body.scale = Vector2.ONE * body_size * (1.0 + 0.5 * height / leap_high)
+	$Body.z_index = 2 if height > 10.0 else 0
+
+	flair.anger = 0.0
+	if state == State.CROUCH:
+		flair.anger = clampf(1.0 - state_left / crouch_time, 0.0, 1.0)
+
+	drip_wait -= delta
+	if health == 1 and max_health > 1 and drip_wait <= 0.0 and velocity.length() > 20.0:
+		drip_wait = 0.25
+		Juice.drip(global_position, normal_color)
+
 # --- HEALTH ---
 
 func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 	if dead:
 		return
 	health -= amount
-	print("Spider health: ", health)
 	velocity = push
 	close_fangs()
 	change_state(State.REST, 0.35)
@@ -197,6 +287,8 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 		Juice.play("kill")
 		await Juice.freeze(0.12)
 		Juice.burst(global_position, -push.normalized(), count + 15, normal_color, spread, power)
+		Juice.corpse($Body, push, $Body/Legs.leg_color, $Body/Legs.outline_color)
+		Juice.last_kill = global_position
 		get_tree().call_group("player", "on_kill")
 		queue_free()
 	else:
@@ -229,14 +321,14 @@ func can_leap() -> bool:
 	
 # --- HARD MODE ---
 
-@export var aim_ahead := 0.25
+@export var aim_ahead := 0.4
 @export var extra_leaps := 1
 var leaps_left := 0
 
 # --- SPIDERLINGS ---
 
 func is_deadly() -> bool:
-	return state == State.LEAP and not dead
+	return state == State.LEAP and height < leap_high * 0.5 and not dead
 
 func take_nibble(push: Vector2):
 	if dead:

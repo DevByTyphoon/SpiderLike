@@ -6,6 +6,7 @@ var life := 3.0
 var victim: Node2D
 
 func _ready():
+	material = Juice.bright
 	collision_layer = 0
 	collision_mask = 1
 	var circle := CircleShape2D.new()

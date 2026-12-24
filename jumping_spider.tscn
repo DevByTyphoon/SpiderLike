@@ -18,7 +18,6 @@ motion_mode = 1
 script = ExtResource("1_u17jq")
 creep_speed = 170.0
 crouch_time = 0.4
-leap_speed = 1000.0
 rest_time = 0.45
 max_leapers = 3
 
@@ -28,20 +27,20 @@ max_leapers = 3
 script = ExtResource("2_tkq8x")
 
 [node name="Look" type="Node2D" parent="Body" unique_id=244710867]
+scale = Vector2(1.5, 1.5)
 
 [node name="Legs" type="Node2D" parent="Body" unique_id=1704054984]
 script = ExtResource("3_1jwog")
 leg_color = Color(0.41960785, 0.33333334, 0.3764706, 1)
 outline_color = Color(0.101960786, 0.078431375, 0.08627451, 1)
 leg_size = 0.75
+hip_width = 14.0
 hairs = 0
 
-[node name="Abdomen" type="Sprite2D" parent="Body" unique_id=1129537023]
-scale = Vector2(1.5, 1.5)
+[node name="Abdomen" type="Sprite2D" parent="Body/Look" unique_id=1129537023]
 texture = ExtResource("4_nmkmu")
 
-[node name="Head" type="Sprite2D" parent="Body" unique_id=811602781]
-scale = Vector2(1.5, 1.5)
+[node name="Head" type="Sprite2D" parent="Body/Look" unique_id=811602781]
 texture = ExtResource("5_828v3")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=548608573]
