@@ -50,11 +50,16 @@ func _ready():
 
 func _physics_process(delta):
 	lunge_left -= delta
+	recover_left -= delta
 	update_dodge(delta)
 
 	var input := Input.get_vector("left", "right", "up", "down")
-	if lunge_left > 0.0:
+	if lunge_left > 0.0 or recover_left > 0.0:
 		input = Vector2.ZERO
+
+	var top_speed := max_speed
+	if charging and get_charge() > 0.0:
+		top_speed = max_speed * charge_move
 
 	if dodge_left > 0.0:
 		velocity = dodge_direction * lerpf(max_speed, dodge_speed, dodge_left / dodge_time)
@@ -64,7 +69,7 @@ func _physics_process(delta):
 			rate = friction
 		elif input.dot(velocity) < 0:
 			rate = turn_accel
-		velocity = velocity.move_toward(input * max_speed, rate * delta)
+		velocity = velocity.move_toward(input * top_speed, rate * delta)
 	move_and_slide()
 
 	if lunge_left <= 0.0 and dodge_left <= 0.0:
@@ -87,7 +92,7 @@ func update_dodge(delta):
 
 	if Input.is_action_just_pressed("dodge"):
 		dodge_buffer = 0.1
-	if dodge_buffer > 0.0 and dodge_wait <= 0.0 and lunge_left <= 0.0:
+	if dodge_buffer > 0.0 and dodge_wait <= 0.0 and lunge_left <= 0.0 and recover_left <= 0.0:
 		start_dodge()
 
 func start_dodge():
@@ -117,7 +122,7 @@ func update_bite(delta):
 	buffer_left -= delta
 	bite_left -= delta
 
-	if Input.is_action_just_pressed("bite"):
+	if Input.is_action_just_pressed("bite") and recover_left <= 0.0:
 		charging = true
 		held_time = 0.0
 	if charging:
@@ -139,6 +144,8 @@ func update_bite(delta):
 				$Body/Fangs.snap_shut()
 	elif $Body/Fangs.is_open:
 		$Body/Fangs.snap_shut()
+		recover_left = miss_penalty
+		charging = false
 
 func start_bite():
 	if dodge_left > 0.0:
@@ -214,6 +221,8 @@ func update_look(delta):
 
 	# Color
 	sprite.color = Color.WHITE if amount >= 1.0 else rest_color
+	if recover_left > 0.0:
+		sprite.color = rest_color.darkened(0.5)
 	sprite.modulate.a = 0.4 if dodge_left > 0.0 else 1.0
 
 	# Dust on hard turns
@@ -233,3 +242,49 @@ func update_look(delta):
 	if (lunge_left > 0.0 or dodge_left > 0.0) and ghost_wait <= 0.0:
 		ghost_wait = 0.03
 		Juice.ghost(sprite)
+		
+# --- HEALTH ---
+
+@export var max_health := 5
+@onready var health := max_health
+var safe_until := 0
+
+func take_hit(amount: int, push: Vector2) -> bool:
+	if health <= 0 or is_invincible() or Time.get_ticks_msec() < safe_until:
+		return false
+	safe_until = Time.get_ticks_msec() + 1000
+	health -= amount
+	print("Player health: ", health)
+	charging = false
+	lunge_left = 0.0
+	velocity = push
+	Juice.play("hit", 0.6)
+	Juice.shake(0.7)
+	Juice.burst(global_position, push.normalized(), 14, rest_color, 40.0, 1.0)
+
+	if health <= 0:
+		die()
+		return true
+
+	Juice.freeze(0.1)
+	var blink := create_tween().set_loops(5)
+	blink.tween_property($Body, "modulate:a", 0.3, 0.1)
+	blink.tween_property($Body, "modulate:a", 1.0, 0.1)
+	return true
+
+func die():
+	set_physics_process(false)
+	queue_redraw()
+	Juice.shake(1.0)
+	Juice.play("kill")
+	await Juice.freeze(0.25)
+	$Body.hide()
+	Juice.burst(global_position, Vector2.RIGHT, 45, rest_color, 180.0, 1.3)
+	await get_tree().create_timer(0.8).timeout
+	get_tree().reload_current_scene()
+	
+# --- CHARGE COSTS ---
+
+@export var charge_move := 0.35
+@export var miss_penalty := 0.45
+var recover_left := 0.0

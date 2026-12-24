@@ -3,10 +3,10 @@
 [ext_resource type="Script" uid="uid://d0dghhby58jqi" path="res://character_body_2d.gd" id="1_xhfnw"]
 [ext_resource type="Script" uid="uid://cwnsuvfc4ppwh" path="res://fangs.gd" id="2_kpjcp"]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_kla3n"]
-
 [sub_resource type="CircleShape2D" id="CircleShape2D_kla3n"]
 radius = 15.132746
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_kla3n"]
 
 [node name="CharacterBody2D" type="CharacterBody2D" unique_id=2098768805]
 motion_mode = 1
@@ -25,10 +25,6 @@ position_smoothing_speed = 8.0
 position = Vector2(16, -1)
 script = ExtResource("2_kpjcp")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1295171214]
-position = Vector2(7, 0)
-shape = SubResource("RectangleShape2D_kla3n")
-
 [node name="Polygon2D" type="Polygon2D" parent="Body" unique_id=180462497]
 color = Color(0, 0.71375364, 0.11784197, 1)
 polygon = PackedVector2Array(-1, -11, -1, 10, 16, -1)
@@ -39,3 +35,7 @@ collision_mask = 2
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Body/BiteArea" unique_id=1392988231]
 position = Vector2(24, 0)
 shape = SubResource("CircleShape2D_kla3n")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1295171214]
+position = Vector2(7, 0)
+shape = SubResource("RectangleShape2D_kla3n")

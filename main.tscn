@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cdhcu2i58pyqc"]
 
 [ext_resource type="PackedScene" uid="uid://hvrga87r4mmu" path="res://Player.tscn" id="1_ig7tw"]
-[ext_resource type="PackedScene" uid="uid://bc72s60607ddj" path="res://dummy.tscn" id="2_h2yge"]
+[ext_resource type="PackedScene" uid="uid://csepa00w3t23t" path="res://jumping_spider.tscn" id="3_h2yge"]
 
 [node name="Main" type="Node" unique_id=577439004]
 
@@ -10,4 +10,11 @@
 [node name="CharacterBody2D" parent="." unique_id=2098768805 instance=ExtResource("1_ig7tw")]
 position = Vector2(2, 143)
 
-[node name="Dummy" parent="." unique_id=1076690052 instance=ExtResource("2_h2yge")]
+[node name="JumpingSpider" parent="." unique_id=1553354424 instance=ExtResource("3_h2yge")]
+position = Vector2(-107, 55)
+
+[node name="JumpingSpider2" parent="." unique_id=1838021453 instance=ExtResource("3_h2yge")]
+position = Vector2(-120, 123)
+
+[node name="JumpingSpider3" parent="." unique_id=423544240 instance=ExtResource("3_h2yge")]
+position = Vector2(41, 39)
