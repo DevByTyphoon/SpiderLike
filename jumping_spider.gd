@@ -206,3 +206,20 @@ func can_leap() -> bool:
 @export var aim_ahead := 0.25
 @export var extra_leaps := 1
 var leaps_left := 0
+
+# --- SPIDERLINGS ---
+
+func is_deadly() -> bool:
+	return state == State.LEAP and not dead
+
+func take_nibble(push: Vector2):
+	if dead:
+		return
+	if health <= 1:
+		get_tree().call_group("egg", "ignore_next_kill")
+		take_damage(1, push)
+		return
+	health -= 1
+	flash_left = 0.08
+	Juice.play("hit", 1.8, -12.0)
+	Juice.burst(global_position, push.normalized(), 4, normal_color, 40.0, 0.4)

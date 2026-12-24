@@ -3,7 +3,9 @@
 [ext_resource type="Script" uid="uid://d0dghhby58jqi" path="res://character_body_2d.gd" id="1_xhfnw"]
 [ext_resource type="Texture2D" uid="uid://chfsdda3jbn17" path="res://Assets/Sprites/Character/Wolf Spider/Wolf_Abdomen.png" id="2_e80uo"]
 [ext_resource type="Script" uid="uid://cwnsuvfc4ppwh" path="res://fangs.gd" id="2_kpjcp"]
+[ext_resource type="Script" uid="uid://5ae6nm08cis7" path="res://egg.gd" id="2_tdg3f"]
 [ext_resource type="Texture2D" uid="uid://343dev686g3n" path="res://Assets/Sprites/Character/Wolf Spider/Wolf_Head.png" id="3_cxr5p"]
+[ext_resource type="Script" uid="uid://bu1d5y1pmi8ht" path="res://legs.gd" id="5_cxr5p"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_kla3n"]
 radius = 15.132746
@@ -25,6 +27,9 @@ position_smoothing_speed = 8.0
 
 [node name="Body" type="Node2D" parent="." unique_id=1872531391]
 
+[node name="Egg" type="Node2D" parent="Body" unique_id=692186212]
+script = ExtResource("2_tdg3f")
+
 [node name="Look" type="Node2D" parent="Body" unique_id=1054899117]
 scale = Vector2(2, 2)
 
@@ -35,8 +40,9 @@ texture = ExtResource("2_e80uo")
 texture = ExtResource("3_cxr5p")
 
 [node name="Fangs" type="Node2D" parent="Body" unique_id=1846371976]
-position = Vector2(16, -1)
+position = Vector2(36, 0)
 script = ExtResource("2_kpjcp")
+color = Color(0.32389447, 0.1648792, 0.05041399, 1)
 
 [node name="BiteArea" type="Area2D" parent="Body" unique_id=284554060]
 position = Vector2(25, 0)
@@ -45,6 +51,9 @@ collision_mask = 2
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Body/BiteArea" unique_id=1392988231]
 position = Vector2(24, 0)
 shape = SubResource("CircleShape2D_kla3n")
+
+[node name="Legs" type="Node2D" parent="Body" unique_id=993855718]
+script = ExtResource("5_cxr5p")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1295171214]
 shape = SubResource("RectangleShape2D_kla3n")

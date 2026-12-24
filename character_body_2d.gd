@@ -78,7 +78,7 @@ func _physics_process(delta):
 	var top_speed := max_speed
 	if charging and get_charge() > 0.0:
 		top_speed = max_speed * charge_move
-
+	top_speed *= $Body/Egg.speed_factor()
 	if dodge_left > 0.0:
 		velocity = dodge_direction * lerpf(max_speed, dodge_speed, dodge_left / dodge_time)
 	else:
@@ -132,6 +132,7 @@ func is_invincible() -> bool:
 
 func on_kill():
 	dodge_wait = 0.0
+	$Body/Egg.add_kill()
 
 # --- BITE ---
 
@@ -233,7 +234,7 @@ func update_look(delta):
 
 	# Scuttle and tremble
 	step_time += delta * speed
-	sprite.rotation = rest_rotation + sin(step_time * 35.0) * 0.1 * speed
+	sprite.rotation = rest_rotation + sin(step_time * 35.0) * 0.04 * speed
 	var tremble := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * amount * 2.5
 	sprite.position = rest_position + tremble
 
