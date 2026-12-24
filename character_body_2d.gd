@@ -20,11 +20,11 @@ extends CharacterBody2D
 @export var charged_damage := 3
 @export var charged_lunge_speed := 1100.0
 
-@onready var sprite: Polygon2D = $Body/Polygon2D
+@onready var sprite: Node2D = $Body/Look
+var rest_color := Color("c08a56")
 @onready var rest_scale := sprite.scale
 @onready var rest_position := sprite.position
 @onready var rest_rotation := sprite.rotation
-@onready var rest_color := sprite.color
 var ghost_wait := 0.0
 var dust_wait := 0.0
 var step_time := 0.0
@@ -47,6 +47,24 @@ var dodge_direction := Vector2.RIGHT
 
 func _ready():
 	add_to_group("player")
+	var shader := Shader.new()
+	shader.code = """
+shader_type canvas_item;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float amount = 0.0;
+void fragment() {
+	COLOR.rgb = mix(COLOR.rgb, tint.rgb, amount);
+}
+"""
+	var paint := ShaderMaterial.new()
+	paint.shader = shader
+	sprite.material = paint
+	for part in sprite.get_children():
+		part.use_parent_material = true
+
+func set_tint(color: Color, amount: float):
+	sprite.material.set_shader_parameter("tint", color)
+	sprite.material.set_shader_parameter("amount", amount)
 
 func _physics_process(delta):
 	lunge_left -= delta
@@ -220,9 +238,12 @@ func update_look(delta):
 	sprite.position = rest_position + tremble
 
 	# Color
-	sprite.color = Color.WHITE if amount >= 1.0 else rest_color
 	if recover_left > 0.0:
-		sprite.color = rest_color.darkened(0.5)
+		set_tint(Color.BLACK, 0.5)
+	elif amount >= 1.0:
+		set_tint(Color.WHITE, 0.8)
+	else:
+		set_tint(Color.WHITE, 0.0)
 	sprite.modulate.a = 0.4 if dodge_left > 0.0 else 1.0
 
 	# Dust on hard turns
