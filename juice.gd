@@ -1,0 +1,40 @@
+extends Node
+
+var shake_amount := 0.0
+var freezing := false
+
+func _process(delta):
+	shake_amount = move_toward(shake_amount, 0.0, 4.0 * delta)
+	var camera := get_viewport().get_camera_2d()
+	if camera:
+		var strength := shake_amount * shake_amount * 14.0
+		camera.offset = Vector2(randf_range(-1, 1), randf_range(-1,1)) * strength
+func shake(amount: float):
+	shake_amount = minf(shake_amount + amount, 1.0)
+	
+func freeze(seconds: float):
+	if freezing:
+		return
+	freezing = true
+	Engine.time_scale = 0.0
+	await get_tree().create_timer(seconds, true, false, true).timeout
+	Engine.time_scale = 1.0
+	freezing = false 
+	
+func burst(spot: Vector2, direction: Vector2, amount: int, color: Color, spread := 35.0, power := 1.0):
+	var p := CPUParticles2D.new()
+	p.position = spot
+	p.direction = direction
+	p.spread = spread
+	p.amount = amount
+	p.color = color
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.lifetime = 0.4
+	p.gravity = Vector2.ZERO
+	p.initial_velocity_min = 150.0 * power
+	p.initial_velocity_max = 450.0 * power
+	p.scale_amount_min = 3.0
+	p.scale_amount_max = 7.0
+	p.finished.connect(p.queue_free)
+	get_tree().current_scene.add_child(p)
