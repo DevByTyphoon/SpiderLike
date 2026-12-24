@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://bajof8fj0arp3" path="res://waves.gd" id="2_0xm2m"]
 [ext_resource type="PackedScene" uid="uid://csepa00w3t23t" path="res://jumping_spider.tscn" id="3_h2yge"]
 [ext_resource type="Script" uid="uid://ccks7lnjxt126" path="res://upgrades.gd" id="4_1bvp3"]
+[ext_resource type="PackedScene" uid="uid://bxk82pbslnj7o" path="res://spitting_spider.tscn" id="4_lquwl"]
 
 [node name="Main" type="Node" unique_id=577439004]
 
@@ -15,6 +16,7 @@ position = Vector2(2, 143)
 [node name="Waves" type="Node" parent="." unique_id=1194184706]
 script = ExtResource("2_0xm2m")
 spider_scene = ExtResource("3_h2yge")
+spitter_scene = ExtResource("4_lquwl")
 
 [node name="Upgrades" type="CanvasLayer" parent="Waves" unique_id=1421395038]
 script = ExtResource("4_1bvp3")

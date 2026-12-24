@@ -1,0 +1,122 @@
+extends Node2D
+
+@export var leg_color := Color("93a84e")
+@export var tip_color := Color("d3de8e")
+@export var outline_color := Color("1c2016")
+@export var leg_size := 1.0
+@export var step_distance := 26.0
+@export var step_time := 0.2
+
+const HIPS: Array[Vector2] = [Vector2(20, 13), Vector2(13, 13), Vector2(5, 12), Vector2(-3, 9)]
+const ANGLES: Array[float] = [36.0, 70.0, 110.0, 144.0]
+const REACH: Array[float] = [96.0, 80.0, 80.0, 100.0]
+const BENDS: Array[float] = [-0.8, -0.8, 0.8, 0.8]
+
+var legs := []
+var old_spot: Transform2D
+var new_spot: Transform2D
+@onready var body: Node2D = get_parent()
+
+func _ready():
+	transform = Transform2D.IDENTITY
+	show_behind_parent = true
+	new_spot = body.global_transform
+	old_spot = new_spot
+	for side: float in [-1.0, 1.0]:
+		for i in 4:
+			var hip := Vector2(HIPS[i].x, HIPS[i].y * side) * leg_size
+			var angle := deg_to_rad(ANGLES[i]) * side
+			var rest := hip + Vector2.RIGHT.rotated(angle) * REACH[i] * leg_size
+			var foot := body.to_global(rest)
+			legs.append({
+				"hip": hip,
+				"rest": rest,
+				"foot": foot,
+				"from": foot,
+				"step": 1.0,
+				"group": (i + (1 if side > 0.0 else 0)) % 2,
+				"bend": BENDS[i] * side,
+				"length": REACH[i] * leg_size * 1.2,
+			})
+
+func _process(_delta):
+	queue_redraw()
+
+func _physics_process(delta):
+	old_spot = new_spot
+	new_spot = body.global_transform
+	if delta <= 0.0:
+		return
+	var move: Vector2 = (new_spot.origin - old_spot.origin) / delta
+	if move.length() > 450.0:
+		trail(delta)
+	else:
+		walk(move, delta)
+
+func trail(delta):
+	for leg in legs:
+		var goal: Vector2 = body.to_global(leg.rest)
+		leg.step = 1.0
+		leg.foot = leg.foot.lerp(goal, 1.0 - exp(-25.0 * delta))
+		leg.foot = goal + (leg.foot - goal).limit_length(90.0 * leg_size)
+
+func walk(move: Vector2, delta: float):
+	var busy := [false, false]
+	for leg in legs:
+		if leg.step < 1.0:
+			busy[leg.group] = true
+
+	var limit := step_distance if move.length() > 20.0 else step_distance * 0.5
+	for leg in legs:
+		var goal: Vector2 = body.to_global(leg.rest) + move * step_time * 0.5
+		var gap: float = goal.distance_to(leg.foot)
+		var my_turn: bool = not busy[1 - leg.group]
+		var hurry := gap > 80.0 * leg_size
+		if leg.step >= 1.0 and gap > limit and (my_turn or hurry):
+			leg.step = 0.0
+			leg.from = leg.foot
+			busy[leg.group] = true
+		if leg.step < 1.0:
+			var pace := 2.0 if hurry else 1.0
+			leg.step = minf(leg.step + delta / step_time * pace, 1.0)
+			leg.foot = leg.from.lerp(goal, smoothstep(0.0, 1.0, leg.step))
+		leg.foot = goal + (leg.foot - goal).limit_length(90.0 * leg_size)
+
+func _draw():
+	var fade := 1.0
+	var look := body.get_node_or_null("Look") as Node2D
+	if look:
+		fade = look.modulate.a
+	var dark := Color(outline_color, fade)
+	var main := Color(leg_color, fade)
+	var light := Color(tip_color, fade)
+
+	var between := 1.0
+	if get_tree().physics_interpolation:
+		between = Engine.get_physics_interpolation_fraction()
+	var to_local_spot := old_spot.interpolate_with(new_spot, between).affine_inverse()
+
+	for leg in legs:
+		var hip: Vector2 = leg.hip
+		var foot: Vector2 = to_local_spot * (leg.foot as Vector2)
+		var full: float = leg.length / 2.0
+		var bend: float = leg.bend
+		var reach := foot - hip
+		var half := reach.length() / 2.0
+		var height := sqrt(maxf(full * full - half * half, 0.0))
+		height += sin(PI * leg.step) * 10.0 * leg_size
+		var out := reach.normalized().orthogonal() * -height * bend
+
+		var knee := hip + reach * 0.3 + out
+		var ankle := hip + reach * 0.68 + out * 0.62
+		var tip := foot + (foot - ankle).normalized() * 2.0
+
+		# Dark outline first, then the leg on top, thinner toward the foot
+		draw_line(hip, knee, dark, 8.0)
+		draw_line(knee, ankle, dark, 6.0)
+		draw_line(ankle, tip, dark, 6.0)
+		draw_circle(knee, 4.0, dark)
+		draw_line(hip, knee, main, 4.0)
+		draw_line(knee, ankle, main, 2.0)
+		draw_line(ankle, foot, light, 2.0)
+		draw_circle(knee, 2.0, light)

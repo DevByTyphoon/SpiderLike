@@ -79,6 +79,8 @@ func _physics_process(delta):
 	if charging and get_charge() > 0.0:
 		top_speed = max_speed * charge_move
 	top_speed *= $Body/Egg.speed_factor()
+	if Time.get_ticks_msec() < glued_until:
+		top_speed *= 0.25
 	if dodge_left > 0.0:
 		velocity = dodge_direction * lerpf(max_speed, dodge_speed, dodge_left / dodge_time)
 	else:
@@ -114,6 +116,7 @@ func update_dodge(delta):
 		start_dodge()
 
 func start_dodge():
+	glued_until = 0
 	dodge_buffer = 0.0
 	dodge_left = dodge_time
 	dodge_wait = dodge_cooldown
@@ -311,3 +314,10 @@ func die():
 @export var charge_move := 0.35
 @export var miss_penalty := 0.45
 var recover_left := 0.0
+
+# --- GLUE ---
+
+var glued_until := 0
+
+func get_glued(seconds: float):
+	glued_until = Time.get_ticks_msec() + int(seconds * 1000.0)

@@ -4,6 +4,7 @@ extends Node
 @export var first_wave := 4
 @export var most_per_wave := 16
 @export var room_size := Vector2(1500, 1000)
+@export var spitter_scene: PackedScene
 
 const WALL := 80.0
 const DOOR := 220.0
@@ -86,7 +87,10 @@ func spawn():
 	# Dirt puffs up first, so you get a warning
 	Juice.burst(spot, Vector2.UP, 10, Color.LIGHT_GRAY, 180.0, 0.4)
 	await pause(0.6)
-	var spider := spider_scene.instantiate()
+	var scene := spider_scene
+	if spitter_scene and room_number >= 2 and randf() < 0.25:
+		scene = spitter_scene
+	var spider := scene.instantiate()
 	spider.position = spot
 	spider.max_leapers = mini(2 + room_number, 6)
 	get_parent().add_child(spider)
