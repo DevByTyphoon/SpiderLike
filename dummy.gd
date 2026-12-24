@@ -19,6 +19,7 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 	health -= amount
 	velocity = push
 	flash()
+	Juice.play("hit", lerpf(1.1, 0.7, charge))
 	var count := int(lerpf(6.0, 26.0, charge))
 	var spread := lerpf(30.0, 10.0, charge)
 	var power := lerpf(0.6, 1.8, charge)
@@ -26,6 +27,7 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 
 	if health <= 0:
 		Juice.shake(0.8)
+		Juice.play("kill")
 		await Juice.freeze(0.12)
 		Juice.burst(global_position, -push.normalized(), count + 15, normal_color, spread, power)
 		die()

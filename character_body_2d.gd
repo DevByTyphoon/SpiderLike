@@ -75,6 +75,7 @@ func update_bite(delta):
 				body.take_damage(current_damage, push, charge)
 
 func start_bite():
+	Juice.play("swing", lerpf(1.2, 0.8, charge), -8.0)
 	buffer_left = 0.0
 	cooldown_left = bite_cooldown
 	bite_left = bite_time

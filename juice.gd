@@ -1,5 +1,11 @@
 extends Node
 
+var sounds := {
+	"swing": preload("res://Assets/Sound/Swing.wav"),
+	"hit": preload("res://Assets/Sound/Attack.wav"),
+	"kill": preload("res://Assets/Sound/Kill.wav"),
+}
+
 var shake_amount := 0.0
 var freezing := false
 
@@ -38,3 +44,12 @@ func burst(spot: Vector2, direction: Vector2, amount: int, color: Color, spread 
 	p.scale_amount_max = 7.0
 	p.finished.connect(p.queue_free)
 	get_tree().current_scene.add_child(p)
+
+func play(sound: String, pitch := 1.0, volume := 0.0):
+	var s := AudioStreamPlayer.new()
+	s.stream = sounds[sound]
+	s.pitch_scale = pitch * randf_range(0.92, 1.08)
+	s.volume_db = volume
+	s.finished.connect(s.queue_free)
+	add_child(s)
+	s.play()
