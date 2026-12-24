@@ -53,3 +53,12 @@ func play(sound: String, pitch := 1.0, volume := 0.0):
 	s.finished.connect(s.queue_free)
 	add_child(s)
 	s.play()
+	
+func ghost(source: Node2D):
+	var g := source.duplicate() as Node2D
+	g.transform = source.global_transform
+	g.modulate.a = 0.5
+	get_tree().current_scene.add_child(g)
+	var fade := g.create_tween()
+	fade.tween_property(g, "modulate:a", 0.0, 0.25)
+	fade.tween_callback(g.queue_free)
