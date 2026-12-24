@@ -11,11 +11,11 @@ enum State { CREEP, CROUCH, LEAP, REST }
 @export var leap_time := 0.3
 @export var rest_time := 0.7
 
-@onready var sprite: Polygon2D = $Body/Polygon2D
+@onready var sprite: Node2D = $Body/Look
+var normal_color := Color("d0342c")
 @onready var rest_scale := sprite.scale
 @onready var rest_position := sprite.position
 @onready var rest_rotation := sprite.rotation
-@onready var normal_color := sprite.color
 @onready var health := max_health
 
 var player: Node2D
@@ -33,7 +33,34 @@ func _ready():
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	$HitArea.collision_layer = 0
 	$HitArea.collision_mask = 1
+	set_circle($CollisionShape2D, 16.0)
+	set_circle($HitArea/CollisionShape2D, 18.0)
+	$Body/Fangs.position = Vector2(24, 0)
 
+	var shader := Shader.new()
+	shader.code = """
+shader_type canvas_item;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float amount = 0.0;
+void fragment() {
+	COLOR.rgb = mix(COLOR.rgb, tint.rgb, amount);
+}
+"""
+	var paint := ShaderMaterial.new()
+	paint.shader = shader
+	sprite.material = paint
+	for part in sprite.get_children():
+		part.use_parent_material = true
+
+func set_circle(shape: CollisionShape2D, radius: float):
+	var circle := CircleShape2D.new()
+	circle.radius = radius
+	shape.shape = circle
+	shape.position = Vector2.ZERO
+
+func set_tint(color: Color, amount: float):
+	sprite.material.set_shader_parameter("tint", color)
+	sprite.material.set_shader_parameter("amount", amount)
 func _physics_process(delta):
 	if dead:
 		return
@@ -92,7 +119,6 @@ func _physics_process(delta):
 	move_and_slide()
 	update_look(delta)
 	queue_redraw()
-
 func change_state(new_state: State, time: float):
 	state = new_state
 	state_left = time
@@ -137,7 +163,7 @@ func update_look(delta):
 
 	flash_left -= delta
 	var about_to_leap := state == State.CROUCH and state_left <= lock_time
-	sprite.color = Color.WHITE if flash_left > 0.0 or about_to_leap else normal_color
+	set_tint(Color.WHITE, 0.85 if flash_left > 0.0 or about_to_leap else 0.0)
 
 	ghost_wait -= delta
 	if state == State.LEAP and ghost_wait <= 0.0:
@@ -155,7 +181,7 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 	close_fangs()
 	change_state(State.REST, 0.35)
 	flash_left = 0.08
-	sprite.color = Color.WHITE
+	set_tint(Color.WHITE, 0.85)
 	sprite.scale = rest_scale * Vector2(0.6, 1.4)
 	Juice.play("hit", lerpf(1.1, 0.7, charge))
 	var count := int(lerpf(6.0, 26.0, charge))

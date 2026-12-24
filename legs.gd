@@ -5,7 +5,7 @@ extends Node2D
 @export var leg_size := 1.0
 @export var thickness := 4.0
 @export var step_distance := 18.0
-
+@export var hip_width := 7.0
 
 const HIPS: Array[float] = [24.0, 16.0, 6.0, -2.0]
 const ANGLES: Array[float] = [32.0, 65.0, 115.0, 148.0]
@@ -26,7 +26,7 @@ func _ready():
 	old_spot = new_spot
 	for side: float in [-1.0, 1.0]:
 		for i in 4:
-			var hip := Vector2(HIPS[i], 7.0 * side) * leg_size
+			var hip := Vector2(HIPS[i], hip_width * side) * leg_size
 			var angle := deg_to_rad(ANGLES[i]) * side
 			var rest := hip + Vector2.RIGHT.rotated(angle) * REACH[i] * leg_size
 			var foot := body.to_global(rest)

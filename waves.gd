@@ -41,6 +41,7 @@ func run_game():
 		await fade(0.0)
 		await fight()
 		await leave_room()
+		await $Upgrades.choose()
 
 func fight():
 	var total := mini(2 + room_number, 6)
@@ -57,8 +58,8 @@ func fight():
 
 		# The next wave starts early, but the last one must be wiped out
 		var leftovers := 0 if wave == total - 1 else 2
-		while get_tree().get_nodes_in_group("enemies").size() > leftovers:
-			await get_tree().process_frame
+		while Juice.get_tree().get_nodes_in_group("enemies").size() > leftovers:
+			await Juice.get_tree().process_frame
 
 func leave_room():
 	player.health = mini(player.health + 1, player.max_health)
@@ -67,9 +68,12 @@ func leave_room():
 	Juice.shake(0.4)
 	door.queue_free()
 	while player.global_position.x < room_size.x / 2.0 + 10.0:
-		await get_tree().process_frame
+		await Juice.get_tree().process_frame
 	label.text = ""
 	await fade(1.0)
+
+func pause(seconds: float):
+	await Juice.get_tree().create_timer(seconds).timeout
 
 func spawn():
 	var half := room_size / 2.0 - Vector2(100, 100)
@@ -88,8 +92,7 @@ func spawn():
 	get_parent().add_child(spider)
 	Juice.burst(spot, Vector2.UP, 16, Color.LIGHT_GRAY, 180.0, 0.7)
 
-func pause(seconds: float):
-	await get_tree().create_timer(seconds).timeout
+
 
 # --- ROOM ---
 

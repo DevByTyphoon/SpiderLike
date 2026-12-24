@@ -133,6 +133,7 @@ func is_invincible() -> bool:
 func on_kill():
 	dodge_wait = 0.0
 	$Body/Egg.add_kill()
+	get_tree().call_group("upgrades", "on_kill")
 
 # --- BITE ---
 

@@ -17,6 +17,8 @@ var hatch_left := 0.0
 var time := 0.0
 var last_health := 0
 var babies := []
+var baby_health := 2
+var baby_rest := 1.0
 
 var meter: Node2D
 var words: Label
@@ -89,6 +91,7 @@ func hatch():
 			break
 		var baby := Baby.new()
 		baby.mother = body
+		baby.health = baby_health
 		baby.position = spot + Vector2.RIGHT.rotated(randf() * TAU) * 20.0
 		get_tree().current_scene.add_child(baby)
 		babies.append(baby)

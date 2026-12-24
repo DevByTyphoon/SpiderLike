@@ -17,6 +17,8 @@ var offset_left := 0.0
 var circle_side := 1.0 if randf() < 0.5 else -1.0
 var time := randf() * 10.0
 var just_born := true
+var baby_health := 2
+var baby_rest := 1.0
 
 func _ready():
 	add_to_group("babies")
@@ -110,7 +112,7 @@ func hunt(delta):
 func back_off():
 	state = State.BACK_OFF
 	state_left = 0.25
-	bite_wait = randf_range(2.5, 4.0)
+	bite_wait = randf_range(2.5, 4.0) * mother.get_node("Egg").baby_rest
 	if randf() < 0.4:
 		circle_side *= -1.0
 
