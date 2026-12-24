@@ -21,6 +21,7 @@ var swing_hit := []
 
 func _ready():
 	material = Juice.bright
+	add_to_group("shots")
 	z_index = 1
 
 func _physics_process(delta):
@@ -49,7 +50,8 @@ func look_for_prey():
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if enemy.dead or enemy.global_position.distance_to(position) > 34.0:
 			continue
-		enemy.take_damage(1, Vector2.ZERO, 0.0)
+		enemy.take_damage(owner_spider.web_damage, Vector2.ZERO, 0.0)
+		get_tree().call_group("items", "on_hit", enemy)
 		get_tree().call_group("style", "on_move", "web")
 		if enemy.dead:
 			going_back = true

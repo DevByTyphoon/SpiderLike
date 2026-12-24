@@ -25,7 +25,7 @@ func _ready():
 	z_index = 1
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	collision_layer = 0
-	collision_mask = 1
+	collision_mask = 1 | 4
 	var circle := CircleShape2D.new()
 	circle.radius = 5.0
 	var shape := CollisionShape2D.new()
@@ -141,6 +141,15 @@ func steer(goal: Vector2, delta: float):
 
 func turn_to(direction: Vector2, delta: float):
 	rotation = lerp_angle(rotation, direction.angle(), 1.0 - exp(-18.0 * delta))
+
+func arrive(spot: Vector2):
+	# Follow the player through a door
+	global_position = spot + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(10.0, 40.0)
+	velocity = Vector2.ZERO
+	prey = null
+	state = State.FOLLOW
+	just_born = true
+	reset_physics_interpolation()
 
 func catch_up():
 	# Hatched inside a wall, or left behind in the last room

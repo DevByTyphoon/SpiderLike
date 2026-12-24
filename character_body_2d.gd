@@ -50,6 +50,7 @@ var dodge_direction := Vector2.RIGHT
 
 func _ready():
 	add_to_group("player")
+	collision_mask = 1 | 4
 	add_keys()
 	add_child(Abilities.new())
 	material = Juice.bright
@@ -89,7 +90,7 @@ func _physics_process(delta):
 	var top_speed := max_speed
 	if charging and get_charge() > 0.0:
 		top_speed = max_speed * charge_move
-	top_speed *= $Body/Egg.speed_factor() * style_move
+	top_speed *= $Body/Egg.speed_factor() * style_move * ground_slow * rush
 	if Time.get_ticks_msec() < glued_until:
 		top_speed *= 0.25
 	if swinging:
@@ -161,6 +162,7 @@ func start_dodge():
 	Juice.play("swing", 1.6, -6.0)
 	Juice.burst(global_position, -dodge_direction, 12, Color.LIGHT_GRAY, 25.0, 0.6)
 	Juice.shake(0.25)
+	get_tree().call_group("items", "on_dodge")
 
 func is_invincible() -> bool:
 	return dodge_left > 0.0 or sweep_left > 0.0 or slam_left > 0.0 or rip_left > 0.0 \
@@ -172,6 +174,7 @@ func on_kill():
 		get_tree().call_group("style", "on_kill")
 	$Body/Egg.add_kill()
 	get_tree().call_group("upgrades", "on_kill")
+	get_tree().call_group("menus", "on_kill")
 
 # --- ATTACKS ---
 # Every quick attack is one row in this table:
@@ -250,14 +253,19 @@ func update_bite(delta):
 				already_hit.append(body)
 				var forward := Vector2.RIGHT.rotated($Body.rotation)
 				body.take_damage(current_damage, forward * move_push, charge)
-				get_tree().call_group("style", "on_move", move)
-				$Body/Fangs.blood = 1.0
 				$Body/Fangs.snap_shut()
+				# Cocoons can be bitten too, but only enemies count for the rest
+				if not body.is_in_group("enemies"):
+					continue
+				$Body/Fangs.blood = 1.0
+				get_tree().call_group("style", "on_move", move)
+				get_tree().call_group("items", "on_hit", body)
 				if move in ["charge", "zip"]:
 					on_lunge_hit()
-				if move == "crunch" and already_hit.size() == 1:
+				if move == "crunch" and not crunched:
+					crunched = true
 					Juice.shake(0.6)
-					if rank >= 2:
+					if rank >= 2 or quake:
 						shockwave(global_position + forward * 60.0, 150.0, 1)
 	elif $Body/Fangs.is_open:
 		$Body/Fangs.snap_shut()
@@ -270,8 +278,9 @@ func start_move(new_move: String):
 	move = new_move
 	charge = 0.0
 	buffer_left = 0.0
+	crunched = false
 	already_hit.clear()
-	current_damage = bite_damage + int(info.extra) + rage
+	current_damage = bite_damage + int(info.extra) + extra()
 	move_push = info.push
 	bite_left = info.time
 	cooldown_left = info.wait * (bite_cooldown / 0.3) * style_speed
@@ -316,9 +325,10 @@ func start_charged_bite():
 	buffer_left = 0.0
 	already_hit.clear()
 	lunge_hit = false
-	current_damage = roundi(lerpf(bite_damage, charged_damage, charge)) + rage
+	current_damage = roundi(lerpf(bite_damage, charged_damage, charge)) + extra()
 	if perfect:
 		current_damage += 2
+		get_tree().call_group("items", "on_perfect")
 	move_push = lerpf(300.0, 700.0, charge)
 	cooldown_left = 0.1
 	$Body/BiteArea.scale = Vector2.ONE * lerpf(1.1, 1.6, charge)
@@ -473,7 +483,7 @@ func update_spin(delta):
 		hits_reset = true
 		sweep_hit.clear()
 		Juice.play("swing", 0.7)
-	hit_around(sweep_radius, bite_damage + 1 + rage, sweep_stun, sweep_move)
+	hit_around(sweep_radius, bite_damage + 1 + extra(), sweep_stun, sweep_move)
 	if storming:
 		update_storm(delta)
 
@@ -509,8 +519,10 @@ func update_slam(delta):
 			height = 0.0
 			land_slam()
 	$Body.position = Vector2(0, -height)
-	$Body.scale = Vector2.ONE * (1.0 + 0.5 * height / leap_high)
+	$Body.scale = Vector2.ONE * body_size * (1.0 + 0.5 * height / leap_high)
 	$Body.z_index = 2 if height > 10.0 else 0
+	# A Slam goes over boulders
+	collision_mask = 1 if slam_left > 0.0 else 1 | 4
 
 func land_slam():
 	velocity = Vector2.ZERO
@@ -522,7 +534,9 @@ func land_slam():
 	Juice.ring(global_position, slam_radius, Color.WHITE)
 	Juice.ring(global_position, slam_radius * 0.6, rank_color)
 	Juice.burst(global_position, Vector2.UP, 40, Color.LIGHT_GRAY, 180.0, 1.5)
-	hit_around(slam_radius, bite_damage + 2 + rage, 1.2, "slam")
+	hit_around(slam_radius, bite_damage + 2 + extra(), 1.2, "slam")
+	if quake:
+		get_tree().create_timer(0.18).timeout.connect(func(): shockwave(global_position, slam_radius * 1.5, 1 + extra()))
 	if raining:
 		raining = false
 		for i in 28:
@@ -538,8 +552,13 @@ func hit_around(radius: float, damage: int, stun: float, name_of_move: String):
 			sweep_hit.append(enemy)
 			enemy.take_damage(damage, away.normalized() * 800.0, 0.5)
 			enemy.state_left = stun
+			get_tree().call_group("items", "on_hit", enemy)
 			if name_of_move != "":
 				get_tree().call_group("style", "on_move", name_of_move)
+	for cocoon in get_tree().get_nodes_in_group("breakables"):
+		var out: Vector2 = cocoon.global_position - global_position
+		if out.length() < radius + 16.0:
+			cocoon.take_damage(damage, out.normalized() * 400.0)
 
 # --- MORE MOVES ---
 # Web (Q) yanks an enemy to you.  Bristles (F) is a shotgun blast of hairs.
@@ -645,6 +664,8 @@ func shoot_bristles():
 	for i in bristle_count:
 		var spread := lerpf(-0.45, 0.45, float(i) / maxi(bristle_count - 1, 1))
 		shoot_hair(forward.rotated(spread + randf_range(-0.04, 0.04)), "bristles", 0.24)
+		if two_way:
+			shoot_hair(-forward.rotated(spread), "bristles", 0.24)
 	# The blast throws you backward, so it's an attack and an escape
 	velocity = -forward * 720.0
 	kick_speed = -340.0
@@ -659,7 +680,7 @@ func shoot_hair(way: Vector2, kind: String, life: float):
 	hair.way = way
 	hair.kind = kind
 	hair.life = life
-	hair.damage = 1 + rage
+	hair.damage = 1 + extra()
 	hair.color = rank_color
 	hair.position = global_position + way * 36.0
 	get_tree().current_scene.add_child(hair)
@@ -718,7 +739,7 @@ func start_zip():
 	perfect = false
 	lunge_hit = false
 	already_hit.clear()
-	current_damage = bite_damage + 2 + rage
+	current_damage = bite_damage + 2 + extra()
 	move_push = 550.0
 	cooldown_left = 0.1
 	$Body/BiteArea.scale = Vector2.ONE * 1.6
@@ -770,7 +791,8 @@ func riposte():
 	Juice.ring(global_position, 210.0, Color.WHITE)
 	Juice.ring(global_position, 130.0, GOLD)
 	get_tree().call_group("style", "on_move", "counter")
-	hit_around(210.0, bite_damage + 2 + rage, 1.4, "")
+	get_tree().call_group("items", "on_perfect")
+	hit_around(210.0, bite_damage + 2 + extra(), 1.4, "")
 
 # --- STYLE POWERS ---
 # style.gd fills these in every frame, based on your rank
@@ -780,6 +802,24 @@ var rage := 0
 var rank_color := Color("e8dcc0")
 var style_speed := 1.0
 var style_move := 1.0
+
+# --- ITEM POWERS ---
+# items.gd and room.gd change these
+
+var kind := "wolf"
+var bonus_damage := 0
+var rush := 1.0
+var rush_damage := 0
+var ground_slow := 1.0
+var body_size := 1.0
+var web_damage := 1
+var two_way := false
+var quake := false
+var crunched := false
+var hits_taken := 0
+
+func extra() -> int:
+	return rage + bonus_damage + rush_damage
 
 # --- LOOKS ---
 
@@ -944,7 +984,9 @@ func take_hit(amount: int, push: Vector2) -> bool:
 		return false
 	safe_until = Time.get_ticks_msec() + 1000
 	health -= amount
+	hits_taken += 1
 	get_tree().call_group("style", "on_hurt")
+	get_tree().call_group("items", "on_hurt")
 	charging = false
 	lunge_left = 0.0
 	velocity = push
@@ -953,8 +995,18 @@ func take_hit(amount: int, push: Vector2) -> bool:
 	Juice.burst(global_position, push.normalized(), 14, rest_color, 40.0, 1.0)
 
 	if health <= 0:
-		die()
-		return true
+		var items = get_tree().get_first_node_in_group("items")
+		if items == null or not items.use_spare_skin():
+			die()
+			return true
+		# Leave the old skin behind and keep fighting
+		health = mini(3, max_health)
+		safe_until = Time.get_ticks_msec() + 2000
+		Juice.corpse($Body, Vector2.ZERO, $Body/Legs.leg_color, $Body/Legs.outline_color, 2.0)
+		Juice.ring(global_position, 260.0, EYE_SHINE)
+		Juice.shake(1.0)
+		Juice.play("kill", 0.6)
+		get_tree().call_group("run", "show_banner", "Spare Skin!", "That was close", 1.8)
 
 	Juice.freeze(0.1)
 	var blink := create_tween().set_loops(5)
@@ -972,7 +1024,7 @@ func die():
 	Juice.corpse($Body, Vector2.ZERO, $Body/Legs.leg_color, $Body/Legs.outline_color, 2.0)
 	Juice.burst(global_position, Vector2.RIGHT, 45, rest_color, 180.0, 1.3)
 	await get_tree().create_timer(0.8).timeout
-	get_tree().reload_current_scene()
+	get_tree().call_group("menus", "show_death")
 
 # --- CHARGE COSTS ---
 

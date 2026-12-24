@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 const Flair := preload("res://flair.gd")
+const Room := preload("res://room.gd")
 
 enum State { CREEP, CROUCH, LEAP, REST }
 
@@ -37,6 +38,7 @@ var body_size := randf_range(0.92, 1.1)
 var strafe := 1.0 if randf() < 0.5 else -1.0
 var rising := RISE_TIME
 var drip_wait := 0.0
+var champion := false
 var height := 0.0
 var leap_from := Vector2.ZERO
 var leap_to := Vector2.ZERO
@@ -48,7 +50,7 @@ func _ready():
 	add_to_group("enemies")
 	material = Juice.bright
 	collision_layer = 2
-	collision_mask = 3
+	collision_mask = 7
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	$HitArea.collision_layer = 0
 	$HitArea.collision_mask = 1
@@ -77,6 +79,17 @@ void fragment() {
 	flair.setup(sprite, eye_spots, eye_shine, true)
 	$Body.scale = Vector2(0.15, 0.15)
 	creep_speed *= randf_range(0.88, 1.12)
+
+	# Champions are big, tough, glow, and drop a pile of webs
+	if champion:
+		max_health += 5
+		health = max_health
+		body_size = 1.55
+		extra_leaps += 1
+		land_radius *= 1.3
+		set_circle($CollisionShape2D, 25.0)
+		set_circle($HitArea/CollisionShape2D, 28.0)
+		$Body.add_child(Room.light(eye_shine, 1.3, 1.1))
 
 func rise(delta) -> bool:
 	# Climbing out of the burrow. It can't do anything until it's out
@@ -174,7 +187,7 @@ func _physics_process(delta):
 func change_state(new_state: State, time: float):
 	state = new_state
 	state_left = time
-	collision_mask = 1 if state == State.LEAP else 3
+	collision_mask = 1 if state == State.LEAP else 7
 	if state != State.LEAP and is_instance_valid(marker):
 		marker.queue_free()
 
@@ -290,6 +303,7 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 		Juice.corpse($Body, push, $Body/Legs.leg_color, $Body/Legs.outline_color)
 		Juice.last_kill = global_position
 		get_tree().call_group("player", "on_kill")
+		get_tree().call_group("run", "on_enemy_dead", global_position, champion)
 		queue_free()
 	else:
 		Juice.shake(0.3 + 0.1 * amount)
@@ -324,6 +338,25 @@ func can_leap() -> bool:
 @export var aim_ahead := 0.4
 @export var extra_leaps := 1
 var leaps_left := 0
+
+# --- ITEMS ---
+
+func stun(seconds: float):
+	if dead:
+		return
+	close_fangs()
+	change_state(State.REST, seconds)
+
+func chip(amount: int, color: Color):
+	# Damage from poison, zaps, and flies. It hurts without interrupting
+	if dead:
+		return
+	if health <= amount:
+		take_damage(amount, Vector2.ZERO, 0.0)
+		return
+	health -= amount
+	flash_left = 0.06
+	Juice.burst(global_position, Vector2.UP, 4, color, 180.0, 0.4)
 
 # --- SPIDERLINGS ---
 

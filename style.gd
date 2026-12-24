@@ -48,6 +48,7 @@ var last_count := 0
 
 func _ready():
 	add_to_group("style")
+	add_to_group("hud")
 	corner = Control.new()
 	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(corner)

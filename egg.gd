@@ -8,7 +8,7 @@ const TAN := Color("b8a888")
 @export var kills_needed := 4
 @export var hatch_time := 1.2
 @export var brood := 6
-@export var max_babies := 40
+@export var max_babies := 12
 @export var haul_speed := 0.85
 
 var kills := 0
@@ -111,6 +111,7 @@ func _draw():
 
 func make_meter():
 	var layer := CanvasLayer.new()
+	layer.add_to_group("hud")
 	add_child(layer)
 
 	meter = Node2D.new()

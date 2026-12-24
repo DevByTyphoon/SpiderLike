@@ -8,7 +8,8 @@ var victim: Node2D
 func _ready():
 	material = Juice.bright
 	collision_layer = 0
-	collision_mask = 1
+	collision_mask = 1 | 4
+	add_to_group("shots")
 	var circle := CircleShape2D.new()
 	circle.radius = 8.0
 	var shape := CollisionShape2D.new()

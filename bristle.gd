@@ -11,6 +11,7 @@ var kind := "bristles"
 
 func _ready():
 	material = Juice.bright
+	add_to_group("shots")
 	rotation = way.angle()
 
 func _physics_process(delta):
@@ -25,6 +26,12 @@ func _physics_process(delta):
 		if not enemy.dead and enemy.global_position.distance_to(position) < 24.0:
 			enemy.take_damage(damage, way * 420.0, 0.0)
 			get_tree().call_group("style", "on_move", kind)
+			get_tree().call_group("items", "on_hit", enemy)
+			queue_free()
+			return
+	for cocoon in get_tree().get_nodes_in_group("breakables"):
+		if cocoon.global_position.distance_to(position) < 24.0:
+			cocoon.take_damage(damage, way * 300.0)
 			queue_free()
 			return
 

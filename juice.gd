@@ -23,6 +23,11 @@ var corpses := []
 var last_kill := Vector2.ZERO
 var bright := CanvasItemMaterial.new()
 
+const SAVE_FILE := "user://spiderlike.cfg"
+var settings := {"volume": 0.8, "shake": 1.0, "fullscreen": false, "difficulty": 1}
+var records := {"floor": 0, "rooms": 0, "kills": 0}
+var skip_title := false
+
 var shrink: Curve
 var screen: ColorRect
 var hurt_flash := 0.0
@@ -37,6 +42,35 @@ func _ready():
 	shrink.add_point(Vector2(0.5, 0.8))
 	shrink.add_point(Vector2(1, 0))
 	make_screen()
+	load_game()
+
+# --- SAVING ---
+
+func load_game():
+	var file := ConfigFile.new()
+	if file.load(SAVE_FILE) == OK:
+		for key in settings:
+			settings[key] = file.get_value("settings", key, settings[key])
+		for key in records:
+			records[key] = file.get_value("records", key, records[key])
+	apply_settings()
+
+func save_game():
+	var file := ConfigFile.new()
+	for key in settings:
+		file.set_value("settings", key, settings[key])
+	for key in records:
+		file.set_value("records", key, records[key])
+	file.save(SAVE_FILE)
+
+func apply_settings():
+	AudioServer.set_bus_volume_db(0, linear_to_db(settings.volume))
+	var full := DisplayServer.WINDOW_MODE_FULLSCREEN
+	var is_full := DisplayServer.window_get_mode() == full
+	if settings.fullscreen and not is_full:
+		DisplayServer.window_set_mode(full)
+	elif not settings.fullscreen and is_full:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 
 func _process(delta):
 	time += delta
@@ -54,7 +88,7 @@ func update_camera(delta):
 	if camera != last_camera:
 		last_camera = camera
 		base_zoom = camera.zoom
-	var strength := shake_amount * shake_amount * 16.0
+	var strength: float = shake_amount * shake_amount * 16.0 * settings.shake
 	camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * strength
 	camera.zoom = base_zoom * (1.0 + punch * 0.06)
 
@@ -80,6 +114,31 @@ func freeze(seconds: float):
 func calm(seconds: float):
 	# Moves that hit dozens of times skip the freezes, or they would stutter
 	calm_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+
+func slow(speed: float, seconds: float):
+	game_speed = speed
+	if not freezing:
+		Engine.time_scale = game_speed
+	await get_tree().create_timer(seconds, true, false, true).timeout
+	game_speed = 1.0
+	if not freezing:
+		Engine.time_scale = 1.0
+
+func bolt(from: Vector2, to: Vector2):
+	# A jagged streak of lightning
+	var line := Line2D.new()
+	var side := (to - from).normalized().orthogonal()
+	for i in 8:
+		var wiggle := 0.0 if i == 0 or i == 7 else randf_range(-14.0, 14.0)
+		line.add_point(from.lerp(to, i / 7.0) + side * wiggle)
+	line.width = 6.0
+	line.default_color = Color("fff6a0")
+	line.material = bright
+	line.z_index = 3
+	get_tree().current_scene.add_child(line)
+	var tween := line.create_tween()
+	tween.tween_property(line, "width", 0.0, 0.18)
+	tween.tween_callback(line.queue_free)
 
 func finale():
 	# The last kill of a room plays out in slow motion
@@ -461,6 +520,7 @@ func play(sound: String, pitch := 1.0, volume := 0.0):
 	s.stream = sounds[sound]
 	s.pitch_scale = pitch * randf_range(0.92, 1.08)
 	s.volume_db = volume
+	s.process_mode = Node.PROCESS_MODE_ALWAYS
 	s.finished.connect(s.queue_free)
 	add_child(s)
 	s.play()

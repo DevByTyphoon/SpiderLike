@@ -10,6 +10,7 @@ var was_ready := {}
 var pop := {}
 
 func _ready():
+	add_to_group("hud")
 	player = get_parent()
 	row = Node2D.new()
 	row.draw.connect(paint)
