@@ -28,6 +28,11 @@ func _ready():
 	add_child(label)
 
 func _input(event):
+	# F4 takes you straight to Hollowfang. Press it in any cleared room
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F4:
+		if not testing and run.menus.state == "play" and run.room_is_clear:
+			run.skip_to_boss = true
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F3:
 		if testing:
 			return
@@ -102,6 +107,12 @@ func start():
 			baby.queue_free()
 	await measure("No babies")
 
+	shooting = true
+	shoot()
+	await measure("400 bullets")
+	shooting = false
+	Juice.wipe_bullets(Vector2.ZERO, 5000.0)
+
 	storming = true
 	storm()
 	await measure("Lots of blood")
@@ -135,6 +146,13 @@ func fill_room():
 		baby.position = player.global_position + Vector2.RIGHT.rotated(TAU * i / BABIES) * 30.0
 		get_tree().current_scene.add_child(baby)
 		helpers.append(baby)
+
+var shooting := false
+
+func shoot():
+	while shooting:
+		Juice.fire_ring(Vector2.ZERO, 40, 110.0, randi() % 4, randf() * TAU, 0.5, 2.4)
+		await get_tree().create_timer(0.24, true, false, true).timeout
 
 var storming := false
 

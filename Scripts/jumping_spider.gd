@@ -43,6 +43,11 @@ var champion := false
 var resist := 1.0
 var packs := true  # joins in on pack attacks
 var pack_offset := Vector2.ZERO
+# Big enemies change these
+var heavy := false       # webs pull you to it, not it to you
+var girth := 0.0         # extra size, for things that hit by distance
+var shadow_size := 24.0
+var bulk := 1            # how much each point of extra health counts
 var buried := false  # hiding under a trapdoor
 var height := 0.0
 var leap_from := Vector2.ZERO
@@ -161,6 +166,7 @@ func _physics_process(delta):
 				close_fangs()
 				Juice.land(global_position)
 				Juice.shake(0.15)
+				splash_bullets()
 				sprite.scale = rest_scale * Vector2(0.75, 1.35)
 				if state != State.LEAP:
 					pass  # it got countered on landing, so it stays stunned
@@ -347,6 +353,15 @@ func can_leap() -> bool:
 @export var aim_ahead := 0.4
 @export var extra_leaps := 1
 var leaps_left := 0
+
+# --- BULLETS ---
+
+func splash_bullets():
+	# Every landing throws out a small ring. A pack leap makes them cross
+	var count: int = [4, 6, 8][clampi(int(Juice.settings.difficulty), 0, 2)]
+	if champion:
+		count = 16
+	Juice.fire_ring(global_position, count, 165.0, 1, randf() * TAU, 0.0, 2.4)
 
 # --- STAYING IN THE FIGHT ---
 

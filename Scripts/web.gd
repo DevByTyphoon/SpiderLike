@@ -51,7 +51,7 @@ func _physics_process(delta):
 
 func look_for_prey():
 	for enemy in get_tree().get_nodes_in_group("enemies"):
-		if enemy.dead or enemy.global_position.distance_to(position) > 34.0:
+		if enemy.dead or enemy.global_position.distance_to(position) > 34.0 + enemy.girth:
 			continue
 		enemy.take_damage(owner_spider.web_damage, Vector2.ZERO, 0.0)
 		get_tree().call_group("items", "on_hit", enemy)
@@ -71,6 +71,11 @@ func pull(home: Vector2):
 		return
 	var gap: Vector2 = home - prey.global_position
 	position = prey.global_position
+	# Too big to move, so it pulls you in instead
+	if prey.heavy:
+		if held >= GRIP and not owner_spider.is_busy():
+			owner_spider.start_zip()
+		return
 	prey.state_left = 0.5
 	# It hangs for a moment first, so you have time to mix in another move
 	if held < GRIP:
@@ -86,6 +91,9 @@ func is_holding() -> bool:
 	return prey != null and swing_left <= 0.0 and is_instance_valid(prey) and not prey.dead
 
 func start_swing():
+	if prey.heavy:
+		owner_spider.start_zip()
+		return
 	swing_left = SWING_TIME
 	swing_from = (prey.global_position - owner_spider.global_position).angle()
 	swing_hit = [prey]

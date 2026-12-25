@@ -18,7 +18,7 @@ func _ready():
 	if others.size() > MOST:
 		others[0].queue_free()
 
-func _physics_process(delta):
+func _physics_process(delta: float):
 	life -= delta
 	if life <= 0.0:
 		queue_free()

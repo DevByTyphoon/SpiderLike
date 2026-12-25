@@ -137,6 +137,7 @@ func burst_out():
 	unbury()
 	leap()
 	Juice.play("slam", 1.5, -6.0)
+	Juice.fire_ring(global_position, 12, 180.0, 0, randf() * TAU, 0.0, 2.6)
 	Juice.shake(0.35)
 	# Standing right on top of the lid is the worst place to be
 	var away: Vector2 = player.global_position - global_position

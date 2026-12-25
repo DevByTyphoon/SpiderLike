@@ -23,7 +23,7 @@ func _physics_process(delta):
 		queue_free()
 		return
 	for enemy in get_tree().get_nodes_in_group("enemies"):
-		if not enemy.dead and enemy.global_position.distance_to(position) < 24.0:
+		if not enemy.dead and enemy.global_position.distance_to(position) < 24.0 + enemy.girth:
 			enemy.take_damage(damage, way * 420.0, 0.0)
 			get_tree().call_group("style", "on_move", kind)
 			get_tree().call_group("items", "on_hit", enemy)

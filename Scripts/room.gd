@@ -48,6 +48,7 @@ var doors := {}       # which side -> the room on the other side
 var door_webs := {}   # which side -> the web blocking it
 var is_open := false
 var boulders := []    # [spot, radius]
+var rock_bodies := [] # the solid part of each one, in the same order
 var sticky := []      # [spot, radius]
 var player
 
@@ -69,6 +70,7 @@ func build(new_cell: Dictionary, floor_number: int, new_doors: Dictionary):
 	add_painter("Details", paint_details)
 	if cell.type == "boss":
 		add_painter("Pit", paint_pit)
+		$Pit.visible = cell.cleared  # a boss stands on it until you win
 	add_painter("Decals", func(_node): pass)
 	add_painter("Sticky", paint_sticky)
 	shadows = add_painter("Shadows", paint_shadows)
@@ -347,6 +349,8 @@ func paint_boulders(node: Node2D):
 	for rock in boulders:
 		var spot: Vector2 = rock[0]
 		var radius: float = rock[1]
+		# Each one keeps its own shape, even after others get smashed
+		random.seed = room_seed + int(spot.x) * 31 + int(spot.y)
 		node.draw_set_transform(spot + Vector2(6, 14), 0.0, Vector2(1.0, 0.85))
 		node.draw_circle(Vector2.ZERO, radius + 6.0, Color(0, 0, 0, 0.35))
 		node.draw_set_transform(Vector2.ZERO)
@@ -400,6 +404,8 @@ func paint_shadows(node: Node2D):
 				continue
 			if group == "enemies" and who.buried:
 				continue
+			if group == "enemies":
+				radius = who.shadow_size
 			var spot: Vector2 = who.global_position - who.velocity * behind
 			# The higher something jumps, the smaller its shadow gets
 			var high: float = who.height / who.leap_high if group != "babies" else 0.0
@@ -490,6 +496,26 @@ func make_solids():
 		solid.position = rock[0]
 		solid.add_child(shape)
 		add_child(solid)
+		rock_bodies.append(solid)
+
+func smash_boulder(rock: Array):
+	var i := boulders.find(rock)
+	if i < 0:
+		return
+	boulders.remove_at(i)
+	rock_bodies[i].queue_free()
+	rock_bodies.remove_at(i)
+	$Boulders.queue_redraw()
+	for j in 3:
+		Juice.burst(rock[0], Vector2.RIGHT.rotated(TAU * j / 3.0), 24, theme.rim.lightened(0.2), 70.0, 1.6)
+	Juice.play("slam", 1.2, 2.0)
+	Juice.shake(1.0)
+
+func open_pit():
+	$Pit.show()
+	$Pit.scale = Vector2(0.05, 0.05)
+	var tween := $Pit.create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tween.tween_property($Pit, "scale", Vector2.ONE, 0.6)
 
 func add_block(middle: Vector2, box: Vector2) -> StaticBody2D:
 	return add_solid(Rect2(middle - box / 2.0, box))

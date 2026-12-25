@@ -113,8 +113,11 @@ func spit():
 		stream_angle = $Body.rotation
 		drop_wait = 0.0
 		return
-	for turn: float in [-0.24, 0.0, 0.24]:
-		shoot($Body.rotation + turn, true, 1.0)
+	# One blob of glue in the middle of a wide fan of venom
+	shoot($Body.rotation, true, 1.0)
+	for i in range(1, 4):
+		for side: float in [-1.0, 1.0]:
+			spray($Body.rotation + 0.2 * i * side, 300.0 - 18.0 * i)
 	velocity = -Vector2.RIGHT.rotated($Body.rotation) * 260.0
 	sprite.scale = rest_scale * Vector2(0.65, 1.3)
 	Juice.play("swing", 0.6)
@@ -127,7 +130,10 @@ func stream(delta):
 	$Body.rotation = stream_angle + sin(progress * TAU * 1.5) * stream_wide * circle_side
 	if drop_wait <= 0.0:
 		drop_wait = 0.06
-		shoot($Body.rotation, randf() < 0.35, 0.9)
+		if randf() < 0.2:
+			shoot($Body.rotation, true, 0.9)
+		else:
+			spray($Body.rotation, 290.0)
 		Juice.play("swing", 1.5, -12.0)
 	if stream_left <= 0.0:
 		reload_left = maxf(reload_left, 0.9)
@@ -142,6 +148,10 @@ func shoot(angle: float, puddle: bool, pace: float):
 	glue.position = global_position + way * 30.0
 	get_tree().current_scene.add_child(glue)
 	Juice.burst(glue.position, way, 4, Color("d8e8b0"), 25.0, 0.5)
+
+func spray(angle: float, pace: float):
+	var way := Vector2.RIGHT.rotated(angle)
+	Juice.fire(global_position + way * 30.0, way * pace, 3, 0.0, 4.0)
 
 func hop(to_player: Vector2):
 	hop_left = hop_wait

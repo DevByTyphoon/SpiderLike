@@ -9,6 +9,7 @@ const Items := preload("res://Scripts/items.gd")
 const Pickup := preload("res://Scripts/pickup.gd")
 const Offer := preload("res://Scripts/offer.gd")
 const Pixels := preload("res://Scripts/pixels.gd")
+const BossBar := preload("res://Scripts/boss_bar.gd")
 const SpeedTest := preload("res://Scripts/speed_test.gd")
 
 @export var spider_scene: PackedScene
@@ -23,8 +24,8 @@ const SpeedTest := preload("res://Scripts/speed_test.gd")
 #   pack    = how many leap together       pack_wait = seconds between pack attacks
 const LEVELS := [
 	{"name": "Spiderling", "crowd": 1.0, "attackers": 0, "health": 0, "speed": 1.0, "overlap": 2, "hearts": 1.0, "champions": 0.0, "pack": 3, "pack_wait": 14.0},
-	{"name": "Hunter", "crowd": 1.55, "attackers": 3, "health": 1, "speed": 1.22, "overlap": 5, "hearts": 0.5, "champions": 0.2, "pack": 4, "pack_wait": 9.0},
-	{"name": "Apex", "crowd": 2.1, "attackers": 6, "health": 2, "speed": 1.4, "overlap": 8, "hearts": 0.25, "champions": 0.45, "pack": 5, "pack_wait": 6.5},
+	{"name": "Hunter", "crowd": 1.25, "attackers": 3, "health": 1, "speed": 1.22, "overlap": 5, "hearts": 0.5, "champions": 0.2, "pack": 4, "pack_wait": 9.0},
+	{"name": "Apex", "crowd": 1.65, "attackers": 6, "health": 2, "speed": 1.4, "overlap": 8, "hearts": 0.25, "champions": 0.45, "pack": 5, "pack_wait": 6.5},
 ]
 
 # Prices in webs
@@ -45,6 +46,8 @@ var web_pop := 0.0
 var fights_won := 0
 var trapdoor_scene: PackedScene
 var met_trapdoor := false
+var goliath_scene: PackedScene
+var skip_to_boss := false  # F4 in the editor
 var rooms_cleared := 0
 
 var curtain: ColorRect
@@ -60,6 +63,7 @@ var banner_tween: Tween
 func _ready():
 	add_to_group("run")
 	trapdoor_scene = load("res://Scenes/trapdoor_spider.tscn")
+	goliath_scene = load("res://Scenes/goliath_birdeater.tscn")
 	await get_tree().process_frame
 	player = get_tree().get_first_node_in_group("player")
 	player.add_child(Room.light(Color("ffe8c8"), 5.0, 0.55))
@@ -91,6 +95,8 @@ func _process(delta):
 
 func run_game():
 	while is_inside_tree():
+		if skip_to_boss:
+			floor_number = 1
 		floor_number += 1
 		plan = FloorPlan.new(floor_number)
 		if items.has("map"):
@@ -98,6 +104,12 @@ func run_game():
 		here = Vector2i.ZERO
 		var came := Vector2i.ZERO
 		var just_arrived := true
+		if skip_to_boss:
+			skip_to_boss = false
+			for cell in plan.cells.values():
+				if cell.type == "boss":
+					here = cell.spot
+					came = -plan.neighbors(here).keys()[0]
 		while true:
 			enter_room(came)
 			if just_arrived and floor_number == 1 and not Juice.skip_title:
@@ -136,12 +148,17 @@ func play_room():
 	if not cell.cleared:
 		var hits_before: int = player.hits_taken
 		await pause(0.3)
-		await fight(cell)
+		if cell.boss != "":
+			await boss_fight()
+		else:
+			await fight(cell)
 		if player.health <= 0:
 			return null
 		await finish_room(cell, player.hits_taken == hits_before)
 	room_is_clear = true
 
+	# The pit only counts once you've stepped off it, so it can't open under you
+	var pit_ready := false
 	while true:
 		await Juice.get_tree().process_frame
 		if player.health <= 0:
@@ -150,7 +167,11 @@ func play_room():
 		if side != Vector2i.ZERO:
 			return side
 		var over_pit: bool = player.global_position.length() < 56.0 and player.height <= 0.0
-		if cell.type == "boss" and over_pit:
+		if skip_to_boss:
+			return Vector2i.ZERO
+		if not over_pit:
+			pit_ready = true
+		elif cell.type == "boss" and pit_ready:
 			await fall()
 			return Vector2i.ZERO
 
@@ -198,6 +219,8 @@ func enter_room(came: Vector2i):
 			offer.info = cell.offers[i]
 			offer.run = self
 			offer.position = Vector2(0, -10) if cell.offers.size() == 1 else Vector2(-190 + i * 190, 40)
+			if cell.type == "boss":
+				offer.position = BOSS_PRIZE
 			room.add_child(offer)
 	for spot in cell.get("hearts", []):
 		drop("heart", spot, false)
@@ -272,10 +295,12 @@ func fight(cell: Dictionary):
 		while Juice.get_tree().get_nodes_in_group("enemies").size() > leftovers:
 			await Juice.get_tree().process_frame
 
-func spawn(champion: bool):
+func spawn(champion: bool, chosen: PackedScene = null):
 	var spot: Vector2 = room.free_spot(player.global_position, 300.0)
 	var scene := spider_scene
-	if wants_trapdoor():
+	if chosen != null:
+		scene = chosen
+	elif wants_trapdoor():
 		scene = trapdoor_scene
 		met_trapdoor = true
 	elif spitter_scene and rooms_cleared >= 1 and randf() < minf(0.12 + 0.07 * floor_number, 0.4):
@@ -329,6 +354,94 @@ func update_pack(delta):
 	Juice.shake(0.3)
 	pack_left = get_level().pack_wait * randf_range(0.8, 1.2)
 
+func hurry_pack():
+	pack_left = minf(pack_left, 0.25)
+
+# --- HOLLOWFANG ---
+
+const BOSS_NAME := "HOLLOWFANG"
+const BOSS_TITLE := "Elder of the Old Burrow"
+const BOSS_PRIZE := Vector2(0, 200)
+
+func boss_fight():
+	var cell: Dictionary = plan.cells[here]
+	var level := get_level()
+	var boss = goliath_scene.instantiate()
+	boss.boss = true
+	boss.position = Vector2.ZERO
+	toughen(boss, 0, 1.0 + (level.speed - 1.0) * 0.6)
+	boss.max_health = 65 + 15 * level.health + 12 * maxi(floor_number - 2, 0)
+	get_parent().add_child(boss)
+
+	# The entrance. You can't move, and the camera drifts over to him
+	player.end_aim()
+	player.velocity = Vector2.ZERO
+	player.set_physics_process(false)
+	var camera: Camera2D = player.get_node("Camera2D")
+	var home := camera.position
+	var pan := create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	pan.tween_property(camera, "position", home + (boss.global_position - player.global_position) * 0.7, 0.8)
+	await pause(1.0)
+	boss.wake_up()
+	await pause(0.7)
+	boss.roar()
+	show_banner(BOSS_NAME, BOSS_TITLE, 2.0)
+	big_text.pivot_offset = big_text.size / 2.0
+	big_text.scale = Vector2(3.0, 3.0)
+	create_tween().tween_property(big_text, "scale", Vector2(1.5, 1.5), 0.18).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	await pause(1.0)
+	var back := create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	back.tween_property(camera, "position", home, 0.4)
+	player.set_physics_process(true)
+
+	var bar := BossBar.new()
+	bar.boss = boss
+	bar.title = BOSS_NAME
+	boss_layer = CanvasLayer.new()
+	add_child(boss_layer)
+	boss_layer.add_child(bar)
+
+	while is_instance_valid(boss) and player.health > 0:
+		await Juice.get_tree().process_frame
+	if player.health <= 0:
+		return
+
+	# His brood dies with him, the pit opens, and he leaves something behind
+	end_brood()
+	for shot in get_tree().get_nodes_in_group("shots"):
+		shot.queue_free()
+	await pause(0.9)
+	end_brood()  # anyone who was still climbing out of a burrow
+	room.open_pit()
+	cell.offers = [new_offer("item", 0)]
+	var prize := Offer.new()
+	prize.info = cell.offers[0]
+	prize.run = self
+	prize.position = BOSS_PRIZE
+	room.add_child(prize)
+	show_banner("Hollowfang Has Fallen", "The way down is open", 2.6)
+
+var boss_layer: CanvasLayer
+
+func end_brood():
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if not enemy.dead:
+			enemy.take_damage(999, Vector2.UP * 600.0, 0.5)
+
+func call_brood():
+	# He hisses, and a few of the young come running
+	if Juice.get_enemies().size() >= 4:
+		hurry_pack()
+		return
+	for i in 2:
+		spawn(false, spider_scene)
+
+func on_goliath_dead(spot: Vector2):
+	for i in 16:
+		drop("web", spot)
+	for i in 2:
+		drop("heart", spot)
+
 func wants_trapdoor() -> bool:
 	# The first one always shows up in your second fight
 	if trapdoor_scene == null or rooms_cleared < 1:
@@ -339,7 +452,7 @@ func wants_trapdoor() -> bool:
 	return hiding.size() < 4 and randf() < minf(0.1 + 0.05 * floor_number, 0.25)
 
 func toughen(spider, extra_health: int, speed: float):
-	spider.max_health += extra_health
+	spider.max_health += extra_health * spider.bulk
 	spider.creep_speed *= speed
 	spider.crouch_time = maxf(spider.crouch_time / speed, spider.lock_time + 0.05)
 	spider.rest_time /= speed
@@ -352,6 +465,7 @@ func toughen(spider, extra_health: int, speed: float):
 func finish_room(cell: Dictionary, untouched: bool):
 	cell.cleared = true
 	room_is_clear = true
+	Juice.wipe_bullets(Vector2.ZERO, 5000.0)
 	rooms_cleared += 1
 	fights_won += 1
 	if cell.waves > 1:
@@ -421,6 +535,7 @@ func fade(target: float):
 
 func show_banner(title: String, text: String, seconds: float):
 	big_text.text = title
+	big_text.scale = Vector2.ONE
 	small_text.text = text
 	if banner_tween:
 		banner_tween.kill()

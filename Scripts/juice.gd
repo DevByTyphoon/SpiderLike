@@ -120,6 +120,7 @@ func _ready():
 	shrink.add_point(Vector2(0.5, 0.8))
 	shrink.add_point(Vector2(1, 0))
 	make_dot()
+	make_bullets()
 	make_screen()
 	load_game()
 
@@ -277,6 +278,59 @@ func make_dot():
 func dot(node: CanvasItem, spot: Vector2, radius: float, color: Color):
 	var half := Vector2(radius, radius)
 	node.draw_texture_rect(dot_picture, Rect2(spot - half, half * 2.0), false, color)
+
+# --- BULLETS ---
+
+const BULLET_COLORS := [
+	[Color("5a1c0c"), Color("ff7a2c"), Color("fff0c0")],   # hair
+	[Color("4a0418"), Color("ff2850"), Color("ffd8e0")],   # blood
+	[Color("40204a"), Color("e070ff"), Color("ffffff")],   # pale, a bit bigger
+	[Color("24380c"), Color("a0e030"), Color("f8ffd0")],   # venom
+	[Color("6a4a08"), Color("ffd24a"), Color("ffffff")],   # yours
+]
+var bullet_pictures := []
+var bullets
+
+func make_bullets():
+	# A dark edge, a bright color, and a white middle, so they show up on any floor
+	for colors in BULLET_COLORS:
+		var picture := Image.create_empty(24, 24, false, Image.FORMAT_RGBA8)
+		for x in 24:
+			for y in 24:
+				var far := Vector2(x, y).distance_to(Vector2(11.5, 11.5)) / 12.0
+				var color := Color(0, 0, 0, 0)
+				if far <= 0.45:
+					color = colors[2]
+				elif far <= 0.78:
+					color = colors[1]
+				elif far <= 1.0:
+					color = colors[0]
+				picture.set_pixel(x, y, color)
+		bullet_pictures.append(ImageTexture.create_from_image(picture))
+
+func get_bullets():
+	if is_instance_valid(bullets) and not bullets.is_queued_for_deletion():
+		return bullets
+	var scene := get_tree().current_scene
+	if scene == null:
+		return null
+	bullets = load("res://Scripts/bullets.gd").new()
+	scene.add_child(bullets)
+	return bullets
+
+func fire(spot: Vector2, move: Vector2, kind := 0, turn := 0.0, life := 7.0):
+	var holder = get_bullets()
+	if holder != null:
+		holder.add(spot, move, kind, turn, life)
+
+func fire_ring(spot: Vector2, count: int, speed: float, kind := 0, angle := 0.0, turn := 0.0, life := 7.0, from := 20.0):
+	for i in count:
+		var way := Vector2.RIGHT.rotated(angle + TAU * i / count)
+		fire(spot + way * from, way * speed, kind, turn, life)
+
+func wipe_bullets(spot: Vector2, radius: float, reflect := false):
+	if is_instance_valid(bullets):
+		bullets.wipes.append([spot, radius, reflect])
 
 # The list of enemies, looked up once per physics step instead of by every enemy
 var enemy_list := []

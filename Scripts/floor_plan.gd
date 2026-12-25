@@ -23,6 +23,12 @@ func _init(floor_number: int):
 		if cells.size() == wanted and dead_ends().size() >= 4:
 			break
 	give_rooms_jobs()
+	# Every fourth floor starting from the second is the Old Burrow, and it has an owner
+	if (floor_number - 1) % 4 == 1:
+		for cell in cells.values():
+			if cell.type == "boss":
+				cell.boss = "hollowfang"
+				cell.cleared = false
 
 func grow(wanted: int):
 	cells = {Vector2i.ZERO: new_cell(Vector2i.ZERO)}
@@ -48,7 +54,7 @@ func new_cell(spot: Vector2i) -> Dictionary:
 	return {
 		"spot": spot, "type": "fight", "shape": "medium", "size": Vector2(1300, 860), "waves": 2,
 		"layout": "open", "seed": randi(), "seen": false, "visited": false, "cleared": false,
-		"offers": [], "broken": [],
+		"offers": [], "broken": [], "boss": "",
 	}
 
 func neighbors(spot: Vector2i) -> Dictionary:

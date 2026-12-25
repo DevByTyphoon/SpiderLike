@@ -24,7 +24,7 @@ func _ready():
 	add_child(shape)
 	body_entered.connect(on_hit)
 
-func _physics_process(delta):
+func _physics_process(delta: float):
 	if victim:
 		global_position = victim.global_position
 		if Time.get_ticks_msec() > victim.glued_until:
@@ -78,7 +78,7 @@ func hit_enemies():
 	for enemy in Juice.get_enemies():
 		if not is_instance_valid(enemy) or enemy.dead or enemy.buried:
 			continue
-		if enemy.global_position.distance_to(global_position) < 28.0:
+		if enemy.global_position.distance_to(global_position) < 28.0 + enemy.girth:
 			enemy.take_damage(3, direction * 700.0, 0.4)
 			get_tree().call_group("style", "on_move", "reflect")
 			splat()

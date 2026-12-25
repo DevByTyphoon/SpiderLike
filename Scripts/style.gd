@@ -3,7 +3,8 @@ extends CanvasLayer
 #   1. The meter always drains in a fight, and drains faster at every rank
 #   2. One swing scores once. Hitting a whole crowd only adds a little
 #   3. Repeating a move makes it stale, until it's worth almost nothing
-#   4. Dodging through attacks, Counters, and knocking glue back score big
+#   4. Dodging through attacks, Counters, and knocking glue back score big,
+#      and every bullet that grazes you scores a little
 #   5. Getting hit costs you two ranks
 #   6. The higher you climb, the harder every enemy fights
 
@@ -238,6 +239,10 @@ func explode(spot: Vector2):
 		var away: Vector2 = enemy.global_position - spot
 		if away.length() < 115.0 and not enemy.dead:
 			enemy.take_damage(1, away.normalized() * 450.0, 0.2)
+
+func on_graze(count: int):
+	score = minf(score + 1.3 * count, STARTS[5])
+	calm = minf(calm, 0.8)
 
 func on_hurt():
 	score = STARTS[maxi(rank - 2, 0)]

@@ -208,6 +208,12 @@ func tear_free():
 	Juice.play("hit", 0.8, -4.0)
 	Juice.burst(global_position, Vector2.UP, 14, Color("d8e8b0"), 180.0, 0.8)
 
+func graze(count: int):
+	# Bullets that just barely missed. They feed your style and your slow motion
+	focus = minf(focus + 0.012 * count, AIM_LIMIT)
+	get_tree().call_group("style", "on_graze", count)
+	Juice.play("swing", 2.6, -20.0)
+
 func close_call():
 	# Dodging right through an attack is the most stylish thing you can do
 	if time_since_close > 0.0:
@@ -629,13 +635,15 @@ func hit_around(radius: float, damage: int, stun: float, name_of_move: String):
 		if enemy.dead or enemy in sweep_hit:
 			continue
 		var away: Vector2 = enemy.global_position - global_position
-		if away.length() < radius + 16.0:
+		if away.length() < radius + 16.0 + enemy.girth:
 			sweep_hit.append(enemy)
 			enemy.take_damage(damage, away.normalized() * 800.0, 0.5)
 			enemy.daze(stun)
 			get_tree().call_group("items", "on_hit", enemy)
 			if name_of_move != "":
 				get_tree().call_group("style", "on_move", name_of_move)
+	# Spins and Slams cut through bullets. A Counter sends them back
+	Juice.wipe_bullets(global_position, radius + 24.0, name_of_move == "")
 	for glob in get_tree().get_nodes_in_group("globs"):
 		var way: Vector2 = glob.global_position - global_position
 		if way.length() < radius + 16.0:
@@ -828,7 +836,7 @@ func draw_web_aim(way: Vector2, color: Color):
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		var gap: Vector2 = enemy.global_position - global_position
 		var along := gap.dot(way)
-		if not enemy.dead and not enemy.buried and along > 20.0 and along < reach and absf(gap.cross(way)) < 28.0:
+		if not enemy.dead and not enemy.buried and along > 20.0 and along < reach and absf(gap.cross(way)) < 28.0 + enemy.girth:
 			reach = along
 			target = enemy
 
