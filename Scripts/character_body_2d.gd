@@ -123,6 +123,9 @@ func set_tint(color: Color, amount: float):
 	sprite.material.set_shader_parameter("amount", amount)
 
 func _physics_process(delta):
+	time_since_close -= delta
+	if aiming == "":
+		focus = minf(focus + FOCUS_REFILL * delta, AIM_LIMIT)
 	lunge_left -= delta
 	recover_left -= delta
 	update_dodge(delta)
@@ -136,7 +139,9 @@ func _physics_process(delta):
 		top_speed = max_speed * charge_move
 	top_speed *= $Body/Egg.speed_factor() * style_move * ground_slow * rush
 	if Time.get_ticks_msec() < glued_until:
-		top_speed *= 0.25
+		top_speed *= 0.2
+	elif Time.get_ticks_msec() < puddle_until:
+		top_speed *= 0.5
 	if swinging:
 		top_speed *= 0.5
 
@@ -189,7 +194,27 @@ func update_dodge(delta):
 		dodge_buffer = 0.0
 		start_zip()
 	elif dodge_buffer > 0.0 and dodge_wait <= 0.0 and can_dodge:
-		start_dodge()
+		if Time.get_ticks_msec() < glued_until:
+			tear_free()
+		else:
+			start_dodge()
+
+func tear_free():
+	# Stuck in glue? Your first dodge only rips you loose
+	glued_until = 0
+	dodge_buffer = 0.0
+	dodge_wait = 0.18
+	sprite.scale = rest_scale * Vector2(1.4, 1.4)
+	Juice.play("hit", 0.8, -4.0)
+	Juice.burst(global_position, Vector2.UP, 14, Color("d8e8b0"), 180.0, 0.8)
+
+func close_call():
+	# Dodging right through an attack is the most stylish thing you can do
+	if time_since_close > 0.0:
+		return
+	time_since_close = 0.5
+	Juice.ring(global_position, 90.0, GOLD)
+	get_tree().call_group("style", "on_move", "close")
 
 func start_dodge():
 	end_aim()
@@ -210,12 +235,20 @@ func start_dodge():
 	Juice.shake(0.25)
 	get_tree().call_group("items", "on_dodge")
 
+# Only the start of a spin protects you, so timing it matters
+const SPIN_SAFE := 0.2
+var time_since_close := 0.0
+
+func is_spin_safe() -> bool:
+	return sweep_left > 0.0 and sweep_time - sweep_left < SPIN_SAFE
+
 func is_invincible() -> bool:
-	return dodge_left > 0.0 or sweep_left > 0.0 or slam_left > 0.0 or rip_left > 0.0 \
+	return dodge_left > 0.0 or is_spin_safe() or slam_left > 0.0 or rip_left > 0.0 \
 			or (perfect and lunge_left > 0.0 and move == "charge")
 
 func on_kill():
 	dodge_wait = 0.0
+	focus = minf(focus + FOCUS_KILL, AIM_LIMIT)
 	if $Body/Egg.ignored <= 0:
 		get_tree().call_group("style", "on_kill")
 	$Body/Egg.add_kill()
@@ -509,7 +542,6 @@ func start_sweep(new_move: String, time: float, turns: float):
 	hits_reset = false
 	storming = false
 	charging = false
-	glued_until = 0
 	if new_move == "cyclone":
 		dodge_left = 0.0
 		after_dodge = 0.0
@@ -600,10 +632,14 @@ func hit_around(radius: float, damage: int, stun: float, name_of_move: String):
 		if away.length() < radius + 16.0:
 			sweep_hit.append(enemy)
 			enemy.take_damage(damage, away.normalized() * 800.0, 0.5)
-			enemy.state_left = stun
+			enemy.daze(stun)
 			get_tree().call_group("items", "on_hit", enemy)
 			if name_of_move != "":
 				get_tree().call_group("style", "on_move", name_of_move)
+	for glob in get_tree().get_nodes_in_group("globs"):
+		var way: Vector2 = glob.global_position - global_position
+		if way.length() < radius + 16.0:
+			glob.reflect(way)
 	for cocoon in get_tree().get_nodes_in_group("breakables"):
 		var out: Vector2 = cocoon.global_position - global_position
 		if out.length() < radius + 16.0:
@@ -701,6 +737,11 @@ const WEB_REACH := 680.0
 var aiming := ""
 var aim_time := 0.0
 
+# Slow motion runs on focus. It refills slowly, and faster when you kill
+const FOCUS_REFILL := 0.14
+const FOCUS_KILL := 0.12
+var focus := AIM_LIMIT
+
 func start_aim(what: String):
 	aiming = what
 	aim_time = 0.0
@@ -728,7 +769,11 @@ func update_aim():
 	var aimed := aim_time >= AIM_AFTER
 	if aimed:
 		$Body.rotation = get_aim()
-		Juice.aim()
+		if focus > 0.0:
+			focus -= 1.0 / Engine.physics_ticks_per_second
+			Juice.aim()
+		else:
+			Juice.stop_aim()
 		if not was_aimed:
 			Juice.play("swing", 0.45, -8.0)
 
@@ -772,8 +817,8 @@ func draw_aim():
 		cone.append(way * 36.0)
 		draw_polyline(cone, Color(color, 0.5 + 0.5 * focus), 4.0)
 
-	# This ring runs out with your slow motion
-	var left := 1.0 - aim_time / AIM_LIMIT
+	# This ring is how much slow motion you have left
+	var left := clampf(focus / AIM_LIMIT, 0.0, 1.0)
 	draw_arc(Vector2.ZERO, 58.0, -PI / 2.0, -PI / 2.0 + TAU * left, 32, color, 5.0)
 
 func draw_web_aim(way: Vector2, color: Color):
@@ -1154,13 +1199,15 @@ func update_flair(delta):
 var safe_until := 0
 
 func take_hit(amount: int, push: Vector2) -> bool:
+	if health > 0 and dodge_left > 0.0:
+		close_call()
 	if health <= 0 or is_invincible() or Time.get_ticks_msec() < safe_until:
 		return false
 	if counter_left > 0.0:
 		riposte()
 		return false
 	safe_until = Time.get_ticks_msec() + 1000
-	health -= amount
+	health = maxi(health - amount, 0)
 	hits_taken += 1
 	end_aim()
 	get_tree().call_group("style", "on_hurt")
@@ -1215,10 +1262,10 @@ var recover_left := 0.0
 # --- GLUE ---
 
 var glued_until := 0
+var puddle_until := 0  # standing in a puddle.gd
 
 func get_glued(seconds: float):
 	if counter_left > 0.0:
 		riposte()
 		return
-	if rank < 4:  # nothing sticks to you at APEX
-		glued_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+	glued_until = Time.get_ticks_msec() + int(seconds * 1000.0)

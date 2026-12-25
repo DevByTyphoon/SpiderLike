@@ -1,5 +1,11 @@
 extends Node2D
 
+const LegArt := preload("res://Scripts/leg_art.gd")
+
+# Untick this to go back to the simple legs. The settings below it are for those
+@export var new_legs := true
+@export_enum("Wolf", "Jumper", "Spitter", "Trapdoor") var style: String = "Spitter"
+
 @export var leg_color := Color("93a84e")
 @export var tip_color := Color("d3de8e")
 @export var outline_color := Color("1c2016")
@@ -13,6 +19,8 @@ const REACH: Array[float] = [96.0, 80.0, 80.0, 100.0]
 const BENDS: Array[float] = [-0.8, -0.8, 0.8, 0.8]
 
 var legs := []
+var sheet: Texture2D
+var look_info := {}
 var old_spot: Transform2D
 var new_spot: Transform2D
 @onready var body: Node2D = get_parent()
@@ -22,9 +30,16 @@ func _ready():
 	show_behind_parent = true
 	new_spot = body.global_transform
 	old_spot = new_spot
+	if new_legs:
+		sheet = LegArt.get_sheet(style)
+	if sheet != null:
+		look_info = LegArt.STYLES[style]
+		leg_size = look_info.size
 	for side: float in [-1.0, 1.0]:
 		for i in 4:
 			var hip := Vector2(HIPS[i].x, HIPS[i].y * side) * leg_size
+			if sheet != null:
+				hip = Vector2(look_info.hips[i], look_info.width * side) * leg_size
 			var angle := deg_to_rad(ANGLES[i]) * side
 			var rest := hip + Vector2.RIGHT.rotated(angle) * REACH[i] * leg_size
 			var foot := body.to_global(rest)
@@ -96,6 +111,10 @@ func _draw():
 		between = Engine.get_physics_interpolation_fraction()
 	var to_local_spot := old_spot.interpolate_with(new_spot, between).affine_inverse()
 
+	if sheet != null:
+		draw_new(to_local_spot, fade)
+		return
+
 	# All the outlines first, then all the colors, which is much faster
 	var shapes := []
 	for leg in legs:
@@ -126,3 +145,19 @@ func _draw():
 		draw_line(shape[2], shape[3], light, 2.0)
 	for shape: PackedVector2Array in shapes:
 		Juice.dot(self, shape[1], 2.0, light)
+
+func draw_new(to_local_spot: Transform2D, fade: float):
+	for i: int in LegArt.ORDER:
+		var leg: Dictionary = legs[i]
+		var hip: Vector2 = leg.hip
+		var foot: Vector2 = to_local_spot * (leg.foot as Vector2)
+		var full: float = leg.length / 2.0
+		var reach := foot - hip
+		var half := reach.length() / 2.0
+		var arch := sqrt(maxf(full * full - half * half, 0.0))
+		arch += sin(PI * leg.step) * 10.0 * leg_size
+		var out: Vector2 = reach.normalized().orthogonal() * -arch * leg.bend
+		var knee: Vector2 = hip + reach * look_info.knee + out
+		var ankle: Vector2 = hip + reach * look_info.ankle + out * 0.62
+		LegArt.paint_leg(self, sheet, look_info, i, [hip, knee, ankle, foot], fade)
+	draw_set_transform(Vector2.ZERO)

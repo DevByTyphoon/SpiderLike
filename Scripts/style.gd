@@ -1,14 +1,20 @@
 extends CanvasLayer
-# Fighting with variety fills the meter, and every rank gives you a new power.
+# Rewards variety and risk. The rules:
+#   1. The meter always drains in a fight, and drains faster at every rank
+#   2. One swing scores once. Hitting a whole crowd only adds a little
+#   3. Repeating a move makes it stale, until it's worth almost nothing
+#   4. Dodging through attacks, Counters, and knocking glue back score big
+#   5. Getting hit costs you two ranks
+#   6. The higher you climb, the harder every enemy fights
 
 const RANKS := ["Hatchling", "Crawler", "Hunter", "Predator", "APEX"]
 const COLORS := [Color("8a8a8a"), Color("a8d060"), Color("ffb040"), Color("ff7030"), Color("ff3050")]
 const POWERS := [
 	"Mix up your attacks",
-	"Faster attacks and movement",
+	"Faster attacks",
 	"Crunch makes shockwaves",
-	"Kills explode, eggs fill twice as fast",
-	"+1 damage, and glue can't stop you",
+	"Kills explode, but they're angry",
+	"+1 damage, double webs, and they're FURIOUS",
 ]
 const MOVES := {
 	"bite": ["Bite", 9.0],
@@ -26,9 +32,19 @@ const MOVES := {
 	"rain": ["NEEDLE RAIN", 10.0],
 	"wrecker": ["WRECKING BALL", 28.0],
 	"zip": ["ZIP", 24.0],
+	"close": ["CLOSE ONE!", 30.0],
+	"reflect": ["RETURN TO SENDER", 34.0],
 }
 
-@export var drain := 12.0
+const STARTS := [0.0, 100.0, 240.0, 430.0, 680.0, 860.0]   # score each rank begins at
+const DRAINS := [3.0, 7.0, 13.0, 20.0, 30.0]                # lost every second at each rank
+const STALE := 1.3                                          # higher = repeats lose value faster
+const SAME_SWING := 0.6
+
+var swing_kind := ""
+var swing_at := -9.0
+var swing_hits := 0
+var swing_worth := 0.0
 
 var score := 0.0
 var rank := 0
@@ -94,11 +110,17 @@ func _physics_process(delta):
 	time += delta
 	calm += delta
 	var fighting := get_tree().get_nodes_in_group("enemies").size() > 0
-	var draining := fighting and calm > 2.0
-	if draining:
-		score = maxf(score - (drain + rank * 4.0) * delta, 0.0)
+	# Backing off makes it drain three times as fast
+	var draining := fighting and calm > 1.6
+	if fighting:
+		score = maxf(score - DRAINS[rank] * (3.0 if draining else 1.0) * delta, 0.0)
 
-	var new_rank := clampi(int(score / 100.0), 0, 4)
+	var new_rank := 0
+	while new_rank < 4 and score >= STARTS[new_rank + 1]:
+		new_rank += 1
+	# A little slack, so you don't flicker between two ranks
+	if new_rank < rank and score > STARTS[rank] - 20.0:
+		new_rank = rank
 	if new_rank > rank:
 		Juice.play("rank_up", 0.94 + new_rank * 0.06, 0.0, true)
 		title.scale = Vector2(1.6, 1.6)
@@ -106,6 +128,7 @@ func _physics_process(delta):
 		if player:
 			Juice.ring(player.global_position, 90.0 + new_rank * 30.0, COLORS[new_rank])
 	rank = new_rank
+	Juice.heat = rank if fighting else 0
 
 	var color: Color = COLORS[rank]
 	title.scale = title.scale.lerp(Vector2.ONE, 1.0 - exp(-10.0 * delta))
@@ -114,7 +137,7 @@ func _physics_process(delta):
 	title.rotation = randf_range(-0.02, 0.02) * maxf(rank - 2, 0)
 	power.text = POWERS[rank]
 	power.modulate = Color(color.lightened(0.4), 0.9)
-	bar.size.x = 130.0 * clampf((score - rank * 100.0) / 100.0, 0.0, 1.0)
+	bar.size.x = 130.0 * clampf((score - STARTS[rank]) / (STARTS[rank + 1] - STARTS[rank]), 0.0, 1.0)
 	bar.color = color
 	if draining and sin(time * 14.0) > 0.0:
 		bar.color = Color.WHITE
@@ -125,20 +148,32 @@ func _physics_process(delta):
 	player.rank = rank
 	player.rank_color = color if rank > 0 else Color("e8dcc0")
 	player.rage = 1 if rank == 4 else 0
-	player.style_speed = 1.0 - rank * 0.07
-	player.style_move = 1.0 + rank * 0.04
+	player.style_speed = 1.0 - rank * 0.05
+	player.style_move = 1.0 + rank * 0.03
 
 func on_move(kind: String):
 	# The more you've repeated a move lately, the less it's worth
 	var info: Array = MOVES[kind]
+	if kind == swing_kind and time - swing_at < SAME_SWING:
+		# More hits from the same swing are only a small bonus
+		swing_hits += 1
+		if swing_hits <= 4:
+			score = minf(score + swing_worth * 0.12, STARTS[5])
+		add_row(kind, info[0], 0.0)
+		return
+	swing_kind = kind
+	swing_at = time
+	swing_hits = 0
+
 	var repeats := recent.count(kind)
-	var points: float = info[1] / (1.0 + repeats * 0.7)
-	score = minf(score + points, 499.0)
+	var points: float = info[1] / (1.0 + repeats * STALE)
+	swing_worth = points
+	score = minf(score + points, STARTS[5])
 	recent.append(kind)
-	if recent.size() > 6:
+	if recent.size() > 8:
 		recent.pop_front()
 	calm = 0.0
-	add_row(kind, info[0], points)
+	add_row(kind, info[0] + ("  (stale)" if repeats >= 3 else ""), points)
 
 func add_row(kind: String, text: String, points: float):
 	# Several hits from the same move share one line, like "Sweep x4"
@@ -153,7 +188,7 @@ func add_row(kind: String, text: String, points: float):
 		last_count = 1
 		if feed.get_child_count() > 6:
 			feed.get_child(-1).queue_free()
-	last_row.text = "%s  +%d" % [text, ceili(points)]
+	last_row.text = "%s  +%d" % [text, ceili(points)] if points > 0.0 else text
 	if last_count > 1:
 		last_row.text = "%s x%d" % [text, last_count]
 
@@ -188,10 +223,8 @@ func splash(text: String, color: Color):
 	tween.tween_callback(label.queue_free)
 
 func on_kill():
-	score = minf(score + 14.0, 499.0)
-	calm = 0.0
+	score = minf(score + 7.0, STARTS[5])
 	if rank >= 3:
-		player.get_node("Body/Egg").add_kill()
 		explode(Juice.last_kill)
 
 func explode(spot: Vector2):
@@ -207,4 +240,5 @@ func explode(spot: Vector2):
 			enemy.take_damage(1, away.normalized() * 450.0, 0.2)
 
 func on_hurt():
-	score = maxf(score - 130.0, 0.0)
+	score = STARTS[maxi(rank - 2, 0)]
+	recent.clear()

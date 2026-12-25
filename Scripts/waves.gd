@@ -20,10 +20,11 @@ const SpeedTest := preload("res://Scripts/speed_test.gd")
 #   health  = extra health for each        speed     = how fast they move, aim, and recover
 #   overlap = the next wave comes when only this many are left
 #   hearts  = how often hearts drop        champions = extra chance of a champion
+#   pack    = how many leap together       pack_wait = seconds between pack attacks
 const LEVELS := [
-	{"name": "Spiderling", "crowd": 1.0, "attackers": 0, "health": 0, "speed": 1.0, "overlap": 2, "hearts": 1.0, "champions": 0.0},
-	{"name": "Hunter", "crowd": 1.55, "attackers": 2, "health": 1, "speed": 1.22, "overlap": 5, "hearts": 0.55, "champions": 0.2},
-	{"name": "Apex", "crowd": 2.1, "attackers": 5, "health": 2, "speed": 1.4, "overlap": 8, "hearts": 0.3, "champions": 0.45},
+	{"name": "Spiderling", "crowd": 1.0, "attackers": 0, "health": 0, "speed": 1.0, "overlap": 2, "hearts": 1.0, "champions": 0.0, "pack": 3, "pack_wait": 14.0},
+	{"name": "Hunter", "crowd": 1.55, "attackers": 3, "health": 1, "speed": 1.22, "overlap": 5, "hearts": 0.5, "champions": 0.2, "pack": 4, "pack_wait": 9.0},
+	{"name": "Apex", "crowd": 2.1, "attackers": 6, "health": 2, "speed": 1.4, "overlap": 8, "hearts": 0.25, "champions": 0.45, "pack": 5, "pack_wait": 6.5},
 ]
 
 # Prices in webs
@@ -79,6 +80,7 @@ func _ready():
 func _process(delta):
 	if player == null or hearts == null:
 		return
+	update_pack(delta)
 	update_hearts()
 	web_pop = move_toward(web_pop, 0.0, delta * 4.0)
 	web_count.text = str(webs)
@@ -288,10 +290,44 @@ func spawn(champion: bool):
 	spider.position = spot
 	spider.champion = champion
 	spider.max_leapers = mini(2 + floor_number + get_level().attackers, 10)
-	# Every floor makes them faster, and every second floor makes them tougher
-	toughen(spider, get_level().health + int((floor_number - 1) / 2.0), get_level().speed * (1.0 + 0.06 * (floor_number - 1)))
+	# Every floor makes them faster and tougher
+	toughen(spider, get_level().health + floor_number - 1, get_level().speed * (1.0 + 0.06 * (floor_number - 1)))
 	get_parent().add_child(spider)
 	Juice.burst(spot, Vector2.UP, 16, Color.LIGHT_GRAY, 180.0, 0.7)
+
+# --- PACK ATTACKS ---
+# Every so often a few jumpers crouch together, then leap from all sides.
+# One goes for you, and the rest land where you'd run
+
+var pack_left := 6.0
+
+func update_pack(delta):
+	if room_is_clear or player.health <= 0:
+		pack_left = 4.0
+		return
+	pack_left -= delta
+	if pack_left > 0.0:
+		return
+	var ready := []
+	for enemy in Juice.get_enemies():
+		if not is_instance_valid(enemy) or enemy.dead or not enemy.packs or enemy.rising > 0.0:
+			continue
+		# 0 is CREEP, so it isn't already busy with an attack
+		if enemy.state == 0 and enemy.global_position.distance_to(player.global_position) < 400.0:
+			ready.append(enemy)
+	if ready.size() < 3:
+		pack_left = 1.0
+		return
+	ready.shuffle()
+	var pack: Array = ready.slice(0, get_level().pack)
+	for i in pack.size():
+		var offset := Vector2.ZERO
+		if i > 0:
+			offset = Vector2.RIGHT.rotated(TAU * i / (pack.size() - 1.0)) * 105.0
+		pack[i].join_pack(i * 0.12, offset)
+	Juice.play("kill", 0.45, -3.0)
+	Juice.shake(0.3)
+	pack_left = get_level().pack_wait * randf_range(0.8, 1.2)
 
 func wants_trapdoor() -> bool:
 	# The first one always shows up in your second fight
@@ -341,6 +377,8 @@ func on_enemy_dead(spot: Vector2, champion: bool):
 		amount = 5
 		if randf() < 0.4 * get_level().hearts:
 			drop("heart", spot)
+	if Juice.heat >= 4:
+		amount *= 2
 	for i in amount * (2 if items.has("hoarder") else 1):
 		drop("web", spot)
 	items.on_enemy_dead(spot)

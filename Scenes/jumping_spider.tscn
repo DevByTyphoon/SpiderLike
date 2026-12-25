@@ -31,6 +31,7 @@ scale = Vector2(1.5, 1.5)
 
 [node name="Legs" type="Node2D" parent="Body" unique_id=1704054984]
 script = ExtResource("3_1jwog")
+style = "Jumper"
 leg_color = Color(0.41960785, 0.33333334, 0.3764706, 1)
 outline_color = Color(0.101960786, 0.078431375, 0.08627451, 1)
 leg_size = 0.75

@@ -39,6 +39,7 @@ func _init():
 	land_radius = 50.0
 	rest_time = 1.3
 	extra_leaps = 0
+	packs = false
 	normal_color = Color("c8763c")
 	eye_spots = [Vector2(7.5, -3.5), Vector2(7.5, 3.5)]
 	eye_shine = Color("ffb060")
@@ -286,7 +287,7 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 	digging = 0.0
 	super.take_damage(amount, push, charge)
 	if caught and not dead:
-		state_left = caught_stun
+		change_state(State.REST, caught_stun)
 
 func chip(amount: int, color: Color):
 	if not buried:

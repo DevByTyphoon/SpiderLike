@@ -39,6 +39,10 @@ var strafe := 1.0 if randf() < 0.5 else -1.0
 var rising := RISE_TIME
 var drip_wait := 0.0
 var champion := false
+# Every stun in a row works less, so nothing can be stunned forever
+var resist := 1.0
+var packs := true  # joins in on pack attacks
+var pack_offset := Vector2.ZERO
 var buried := false  # hiding under a trapdoor
 var height := 0.0
 var leap_from := Vector2.ZERO
@@ -128,7 +132,7 @@ func _physics_process(delta):
 			velocity = velocity.move_toward(goal * creep_speed, 1500.0 * delta)
 			if to_player.length() < leap_range and can_leap():
 				leaps_left = extra_leaps
-				change_state(State.CROUCH, crouch_time)
+				change_state(State.CROUCH, maxf(crouch_time * (1.0 - 0.07 * Juice.heat), lock_time + 0.05))
 		State.CROUCH:
 			velocity = velocity.move_toward(Vector2.ZERO, 2500.0 * delta)
 			if state_left > lock_time:
@@ -164,7 +168,7 @@ func _physics_process(delta):
 					leaps_left -= 1
 					change_state(State.CROUCH, lock_time + 0.2)
 				else:
-					change_state(State.REST, rest_time)
+					change_state(State.REST, rest_time * (1.0 - 0.1 * Juice.heat))
 		State.REST:
 			velocity = velocity.move_toward(Vector2.ZERO, 2500.0 * delta)
 			if state_left <= 0.0:
@@ -183,7 +187,8 @@ func change_state(new_state: State, time: float):
 
 func plan_leap():
 	# Pick a landing spot, mark it on the floor, and stick to it
-	var way: Vector2 = player.global_position + player.velocity * aim_ahead - global_position
+	var way: Vector2 = player.global_position + player.velocity * aim_ahead + pack_offset - global_position
+	pack_offset = Vector2.ZERO
 	if way.length() < 1.0:
 		way = Vector2.RIGHT.rotated($Body.rotation)
 	leap_to = global_position + way.normalized() * clampf(way.length(), 110.0, leap_far)
@@ -195,7 +200,7 @@ func plan_leap():
 	marker = Juice.landing_mark(leap_to, land_radius, lock_time + leap_time)
 
 func chomp(body, direction: Vector2):
-	if body.take_hit(1, direction * 600.0):
+	if body.take_hit(2 if champion else 1, direction * 600.0):
 		$Body/Fangs.blood = 1.0
 		$Body/Fangs.snap_shut()
 
@@ -255,9 +260,11 @@ func update_look(delta):
 	$Body.scale = Vector2.ONE * body_size * (1.0 + 0.5 * height / leap_high)
 	$Body.z_index = 2 if height > 10.0 else 0
 
-	flair.anger = 0.0
+	resist = move_toward(resist, 1.0, 0.25 * delta)
+	# At the top two ranks their eyes burn, so you know they're angry
+	flair.anger = maxf(Juice.heat - 2, 0) * 0.22
 	if state == State.CROUCH:
-		flair.anger = clampf(1.0 - state_left / crouch_time, 0.0, 1.0)
+		flair.anger = maxf(flair.anger, clampf(1.0 - state_left / crouch_time, 0.0, 1.0))
 
 	drip_wait -= delta
 	if health == 1 and max_health > 1 and drip_wait <= 0.0 and velocity.length() > 20.0:
@@ -270,6 +277,17 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 	if dead:
 		return
 	health -= amount
+
+	# Quick bites and needles can't stop an attack that already started.
+	# Crunches, spins, slams, lunges, and webs still can
+	var light := push != Vector2.ZERO and push.length() < 500.0 and charge < 0.2
+	if light and health > 0 and is_committed():
+		flash_left = 0.06
+		Juice.play("enemy_hit", 1.25, -3.0)
+		Juice.burst(global_position, -push.normalized(), 5, normal_color, 30.0, 0.6)
+		Juice.freeze(0.03)
+		return
+
 	velocity = push
 	close_fangs()
 	change_state(State.REST, 0.35)
@@ -322,13 +340,34 @@ func can_leap() -> bool:
 	for other in Juice.get_enemies():
 		if is_instance_valid(other) and other != self and other.state in [State.CROUCH, State.LEAP]:
 			busy += 1
-	return busy < max_leapers
+	return busy < max_leapers + maxi(Juice.heat - 1, 0)
 	
 # --- HARD MODE ---
 
 @export var aim_ahead := 0.4
 @export var extra_leaps := 1
 var leaps_left := 0
+
+# --- STAYING IN THE FIGHT ---
+
+func is_committed() -> bool:
+	return state == State.LEAP or (state == State.CROUCH and state_left <= lock_time)
+
+func daze(seconds: float):
+	# A stun from one of your moves
+	if dead:
+		return
+	if state != State.REST:
+		change_state(State.REST, 0.0)
+	state_left = seconds * resist * (0.5 if champion else 1.0)
+	resist = maxf(resist * 0.5, 0.12)
+
+func join_pack(delay: float, offset: Vector2):
+	# waves.gd picks a few spiders to jump you from every side at once
+	pack_offset = offset
+	leaps_left = 0
+	change_state(State.CROUCH, lock_time + 0.4 + delay)
+	Juice.ring(global_position, 60.0, Color("ff3030"))
 
 # --- ITEMS ---
 

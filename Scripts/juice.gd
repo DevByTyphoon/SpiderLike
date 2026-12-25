@@ -85,6 +85,9 @@ var settings := {"volume": 0.8, "shake": 1.0, "fullscreen": false, "difficulty":
 var records := {"floor": 0, "rooms": 0, "kills": 0}
 var skip_title := false
 
+# Your style rank. Enemies fight harder as it climbs
+var heat := 0
+
 var shrink: Curve
 var screen: ColorRect
 var hurt_flash := 0.0

@@ -1,5 +1,11 @@
 extends Node2D
 
+const LegArt := preload("res://Scripts/leg_art.gd")
+
+# Untick this to go back to the simple legs. The settings below it are for those
+@export var new_legs := true
+@export_enum("Wolf", "Jumper", "Spitter", "Trapdoor") var style: String = "Wolf"
+
 @export var step_time := 0.13
 @export var leg_color := Color("8a5418")
 @export var outline_color := Color("302117")
@@ -17,6 +23,9 @@ var reaches: Array[float] = [46.0, 38.0, 38.0, 50.0]
 var bends: Array[float] = [1.0, -0.35, 0.35, -1.0]
 
 var legs := []
+var sheet: Texture2D
+var look_info := {}
+var whirl := 1.0
 var spin := 0.0
 var stretch := 0.0
 var strike := 0.0
@@ -32,6 +41,8 @@ func _ready():
 	show_behind_parent = true
 	new_spot = body.global_transform
 	old_spot = new_spot
+	if new_legs:
+		use_new_legs()
 	for side: float in [-1.0, 1.0]:
 		for i in 4:
 			var hip := Vector2(hip_spots[i], hip_width * side) * leg_size
@@ -49,6 +60,23 @@ func _ready():
 				"segment": reaches[i] * leg_size * 0.62,
 			})
 
+func use_new_legs():
+	# If the picture is missing, the simple legs stay
+	sheet = LegArt.get_sheet(style)
+	if sheet == null:
+		return
+	look_info = LegArt.STYLES[style]
+	hip_spots.assign(look_info.hips)
+	angles.assign(look_info.angles)
+	reaches.assign(look_info.reaches)
+	bends.assign(look_info.bends)
+	leg_size = look_info.size
+	hip_width = look_info.width
+	leg_color = look_info.color
+	outline_color = look_info.outline
+	# These legs are longer, so spins don't need to stretch them as far
+	whirl = 0.85
+
 func _process(_delta):
 	queue_redraw()
 
@@ -62,7 +90,7 @@ func _physics_process(delta):
 	if stretch > 0.0:
 		for leg in legs:
 			leg.step = 1.0
-			leg.foot = body.to_global(leg.rest.rotated(spin) * stretch)
+			leg.foot = body.to_global(leg.rest.rotated(spin) * stretch * whirl)
 		return
 
 	var move: Vector2 = (new_spot.origin - old_spot.origin) / delta
@@ -122,6 +150,10 @@ func _draw():
 		between = Engine.get_physics_interpolation_fraction()
 	var to_local_spot := old_spot.interpolate_with(new_spot, between).affine_inverse()
 
+	if sheet != null:
+		draw_new(to_local_spot, fade)
+		return
+
 	# Work out every leg first, then draw all the outlines, then all the colors.
 	# Drawing the same kind of thing in a row is much faster
 	var dark := Color(outline_color, fade)
@@ -150,6 +182,22 @@ func _draw():
 		tips.append(feet[i] + (feet[i] - knees[i]).normalized() * 2.0)
 	draw_legs(hips, knees, tips, dark, thickness + 4.0)
 	draw_legs(hips, knees, feet, Color(leg_color, fade), thickness)
+
+func draw_new(to_local_spot: Transform2D, fade: float):
+	for i: int in LegArt.ORDER:
+		var leg: Dictionary = legs[i]
+		var hip: Vector2 = leg.hip.rotated(spin)
+		var foot: Vector2 = to_local_spot * (leg.foot as Vector2)
+		var segment: float = leg.segment
+		var reach := foot - hip
+		var half := reach.length() / 2.0
+		var arch := sqrt(maxf(segment * segment - half * half, 0.0)) * 0.5
+		arch += sin(PI * leg.step) * 8.0 * leg_size
+		var out: Vector2 = reach.normalized().orthogonal() * -arch * leg.bend
+		var knee: Vector2 = hip + reach * look_info.knee + out * 1.25
+		var ankle: Vector2 = hip + reach * look_info.ankle + out * 0.75
+		LegArt.paint_leg(self, sheet, look_info, i, [hip, knee, ankle, foot], fade)
+	draw_set_transform(Vector2.ZERO)
 
 func draw_legs(hips: PackedVector2Array, knees: PackedVector2Array, feet: PackedVector2Array, color: Color, width: float):
 	for i in hips.size():

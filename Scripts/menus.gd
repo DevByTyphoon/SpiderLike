@@ -13,8 +13,8 @@ const RED: Array[Color] = [
 const BASICS := [
 	["LMB", "Bite", "Three in a row ends in a Crunch"],
 	["Hold LMB", "Lunge", "Let go on gold for a Perfect"],
-	["RMB", "Sweep", "Hits and stuns all around you"],
-	["Shift", "Dodge", "You can't be hit mid-dodge"],
+	["RMB", "Sweep", "Stuns, and knocks glue back"],
+	["Shift", "Dodge", "Go through attacks for style"],
 	["Q", "Web", "Yanks an enemy. Hold to aim"],
 	["F", "Bristles", "Shotgun blast. Hold to aim"],
 	["Space", "Counter", "Block a hit and blast it back"],

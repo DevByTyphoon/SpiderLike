@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://Scripts/trapdoor_spider.gd" id="1_trap"]
 [ext_resource type="Script" uid="uid://cwnsuvfc4ppwh" path="res://Scripts/fangs.gd" id="2_trap"]
-[ext_resource type="Script" path="res://Scripts/legs_trapdoor.gd" id="3_trap"]
+[ext_resource type="Script" uid="uid://bu1d5y1pmi8ht" path="res://Scripts/legs.gd" id="3_trap"]
 [ext_resource type="Texture2D" path="res://Assets/Sprites/Enemies/Trapdoor Spider/Trapdoor Spider Abdomen.png" id="4_trap"]
 [ext_resource type="Texture2D" path="res://Assets/Sprites/Enemies/Trapdoor Spider/Trapdoor Spider Head.png" id="5_trap"]
 
@@ -27,6 +27,7 @@ scale = Vector2(1.7, 1.7)
 
 [node name="Legs" type="Node2D" parent="Body"]
 script = ExtResource("3_trap")
+style = "Trapdoor"
 leg_color = Color(0.3529, 0.2039, 0.149, 1)
 outline_color = Color(0.11, 0.07, 0.06, 1)
 leg_size = 0.9
