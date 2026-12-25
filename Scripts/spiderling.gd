@@ -42,7 +42,7 @@ func _physics_process(delta):
 	safe_left -= delta
 	catch_up()
 
-	if prey != null and (not is_instance_valid(prey) or prey.dead):
+	if prey != null and (not is_instance_valid(prey) or prey.dead or prey.buried):
 		prey = null
 
 	match state:
@@ -120,7 +120,7 @@ func find_prey() -> Node2D:
 	var best: Node2D = null
 	var best_distance := 340.0
 	for enemy in get_tree().get_nodes_in_group("enemies"):
-		if enemy.dead or not enemy.has_method("take_nibble"):
+		if enemy.dead or enemy.buried or not enemy.has_method("take_nibble"):
 			continue
 		if enemy.global_position.distance_to(mother.global_position) > LEASH:
 			continue
@@ -199,9 +199,9 @@ func _draw():
 		for i in 4:
 			var angle := (0.6 + i * 0.6 + sin(time * 30.0 + i * 2.0) * wiggle) * side
 			draw_line(Vector2(2, 0), Vector2(2, 0) + Vector2.RIGHT.rotated(angle) * 13.0, dark, 2.0)
-	draw_circle(Vector2(-5, 0), 7.0, dark)
-	draw_circle(Vector2(4, 0), 6.0, dark)
-	draw_circle(Vector2(-5, 0), 5.0, Color("c08a56"))
-	draw_circle(Vector2(4, 0), 4.0, Color("8a5418"))
+	Juice.dot(self, Vector2(-5, 0), 7.0, dark)
+	Juice.dot(self, Vector2(4, 0), 6.0, dark)
+	Juice.dot(self, Vector2(-5, 0), 5.0, Color("c08a56"))
+	Juice.dot(self, Vector2(4, 0), 4.0, Color("8a5418"))
 	draw_rect(Rect2(6, -4, 2, 2), Color.WHITE)
 	draw_rect(Rect2(6, 2, 2, 2), Color.WHITE)

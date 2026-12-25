@@ -103,9 +103,9 @@ func _draw():
 	var size := 13.0 + 7.0 * grown
 	var wiggle := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 4.0 * grown
 	var spot := Vector2(-54, 0) + wiggle
-	draw_circle(spot, size + 2.0, DARK)
-	draw_circle(spot, size, TAN)
-	draw_circle(spot + Vector2(2, -2), size * 0.7, CREAM)
+	Juice.dot(self, spot, size + 2.0, DARK)
+	Juice.dot(self, spot, size, TAN)
+	Juice.dot(self, spot + Vector2(2, -2), size * 0.7, CREAM)
 
 # --- METER ---
 
@@ -156,8 +156,8 @@ func draw_meter():
 	var egg_size := 3.0 + 6.0 * amount
 	if is_ready():
 		egg_size += sin(time * 10.0)
-	meter.draw_circle(Vector2.ZERO, 15.0, DARK)
-	meter.draw_circle(Vector2.ZERO, egg_size, TAN)
-	meter.draw_circle(Vector2(1, -1), egg_size * 0.7, CREAM)
+	Juice.dot(meter, Vector2.ZERO, 15.0, DARK)
+	Juice.dot(meter, Vector2.ZERO, egg_size, TAN)
+	Juice.dot(meter, Vector2(1, -1), egg_size * 0.7, CREAM)
 	if amount > 0.0:
 		meter.draw_arc(Vector2.ZERO, 13.0, -PI / 2.0, -PI / 2.0 + TAU * amount, 32, ring, 2.0)

@@ -60,9 +60,9 @@ func _physics_process(delta):
 func _draw():
 	var look := get_look()
 	var color: Color = look[2]
-	draw_circle(Vector2(0, 20), 26.0, Color("140e0e"))
-	draw_circle(Vector2(0, 17), 23.0, Color("4a4048"))
-	draw_circle(Vector2(0, 13), 20.0, Color("6a5e66"))
+	Juice.dot(self, Vector2(0, 20), 26.0, Color("140e0e"))
+	Juice.dot(self, Vector2(0, 17), 23.0, Color("4a4048"))
+	Juice.dot(self, Vector2(0, 13), 20.0, Color("6a5e66"))
 	for i in 6:
 		var way := Vector2.RIGHT.rotated(time * 0.7 + TAU * i / 6.0)
 		draw_line(Vector2(0, -20) + way * 30.0, Vector2(0, -20) + way * (42.0 + 6.0 * sin(time * 4.0 + i)), Color(color, 0.45), 4.0)

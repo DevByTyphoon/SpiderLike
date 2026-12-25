@@ -39,6 +39,7 @@ var strafe := 1.0 if randf() < 0.5 else -1.0
 var rising := RISE_TIME
 var drip_wait := 0.0
 var champion := false
+var buried := false  # hiding under a trapdoor
 var height := 0.0
 var leap_from := Vector2.ZERO
 var leap_to := Vector2.ZERO
@@ -59,18 +60,7 @@ func _ready():
 	$Body/Fangs.position = Vector2(24, 0)
 	$Body/Fangs.tint = Color("ff4030")
 
-	var shader := Shader.new()
-	shader.code = """
-shader_type canvas_item;
-uniform vec4 tint : source_color = vec4(1.0);
-uniform float amount = 0.0;
-void fragment() {
-	COLOR.rgb = mix(COLOR.rgb, tint.rgb, amount);
-}
-"""
-	var paint := ShaderMaterial.new()
-	paint.shader = shader
-	sprite.material = paint
+	sprite.material = Juice.flash_paint()
 	for part in sprite.get_children():
 		part.use_parent_material = true
 
@@ -229,7 +219,7 @@ func _draw():
 	var color := Color.WHITE if state_left <= lock_time else Color.RED
 	var spot := 14.0
 	while spot < distance:
-		draw_circle(direction * spot, 3.0, color)
+		Juice.dot(self, direction * spot, 3.0, color)
 		spot += 14.0
 
 func update_look(delta):
@@ -314,13 +304,14 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 
 func spread_out() -> Vector2:
 	var push := Vector2.ZERO
-	for other in get_tree().get_nodes_in_group("enemies"):
-		if other == self:
+	var here := global_position
+	var near := personal_space * personal_space
+	for other in Juice.get_enemies():
+		if other == self or not is_instance_valid(other):
 			continue
-		var away: Vector2 = global_position - other.global_position
-		var closeness := 1.0 - away.length() / personal_space
-		if closeness > 0.0:
-			push += away.normalized() * closeness * 1.5
+		var away: Vector2 = here - other.global_position
+		if away.length_squared() < near:
+			push += away.normalized() * (1.0 - away.length() / personal_space) * 1.5
 	return push
 # --- TURNS ---
 
@@ -328,8 +319,8 @@ func spread_out() -> Vector2:
 
 func can_leap() -> bool:
 	var busy := 0
-	for other in get_tree().get_nodes_in_group("enemies"):
-		if other != self and other.state in [State.CROUCH, State.LEAP]:
+	for other in Juice.get_enemies():
+		if is_instance_valid(other) and other != self and other.state in [State.CROUCH, State.LEAP]:
 			busy += 1
 	return busy < max_leapers
 	

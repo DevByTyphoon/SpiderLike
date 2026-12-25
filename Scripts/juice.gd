@@ -4,6 +4,7 @@ const MAX_DECALS := 220
 
 # Every sound is a list of versions, and a random one plays each time.
 # A version is [file, how much louder or quieter, seconds of silence to skip at the start]
+# A fourth number changes the pitch, so recordings that don't match can sit together
 var sounds := {
 	"swing": [[preload("res://Assets/Sound/Swing.wav"), 0.0, 0.0]],
 	"hit": [[preload("res://Assets/Sound/Attack.wav"), 0.0, 0.0]],
@@ -13,9 +14,9 @@ var sounds := {
 	"player_squish": [[preload("res://Assets/Sound/PlayerDeath.mp3"), 2.0, 0.06]],
 	"dash": [[preload("res://Assets/Sound/Dash.mp3"), 9.0, 0.06]],
 	"step": [
-		[preload("res://Assets/Sound/Step1.mp3"), 5.0, 0.02],
-		[preload("res://Assets/Sound/Step2.mp3"), 3.0, 0.02],
-		[preload("res://Assets/Sound/Step3.mp3"), 13.0, 0.175],
+		[preload("res://Assets/Sound/Step1.mp3"), 6.0, 0.02, 0.9],
+		[preload("res://Assets/Sound/Step2.mp3"), 1.5, 0.02, 1.25],
+		[preload("res://Assets/Sound/Step3.mp3"), 16.0, 0.18, 0.92],
 	],
 	# These two loop for as long as you're hurt
 	"low_health": [[preload("res://Assets/Sound/lowhp.mp3"), -10.0, 0.0]],
@@ -90,6 +91,24 @@ var hurt_flash := 0.0
 var last_health := 0
 var time := 0.0
 
+# Every spider shares this one, so the graphics card only prepares it once
+var flash_shader: Shader
+
+func flash_paint() -> ShaderMaterial:
+	if flash_shader == null:
+		flash_shader = Shader.new()
+		flash_shader.code = """
+shader_type canvas_item;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float amount = 0.0;
+void fragment() {
+	COLOR.rgb = mix(COLOR.rgb, tint.rgb, amount);
+}
+"""
+	var paint := ShaderMaterial.new()
+	paint.shader = flash_shader
+	return paint
+
 func _ready():
 	# Anything drawn with this ignores the darkness, so it seems to glow
 	bright.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -97,6 +116,7 @@ func _ready():
 	shrink.add_point(Vector2(0, 1))
 	shrink.add_point(Vector2(0.5, 0.8))
 	shrink.add_point(Vector2(1, 0))
+	make_dot()
 	make_screen()
 	load_game()
 
@@ -235,6 +255,37 @@ func finale():
 	game_speed = 1.0
 	update_speed()
 
+# --- FAST DRAWING ---
+
+# draw_circle builds a 64-sided shape every time, which is very slow when
+# hundreds are drawn every frame. This stamps one picture of a circle instead
+const DOT_SIZE := 64
+var dot_picture: ImageTexture
+
+func make_dot():
+	var picture := Image.create_empty(DOT_SIZE, DOT_SIZE, false, Image.FORMAT_RGBA8)
+	var middle := Vector2.ONE * (DOT_SIZE - 1) / 2.0
+	for x in DOT_SIZE:
+		for y in DOT_SIZE:
+			var inside := Vector2(x, y).distance_to(middle) <= DOT_SIZE / 2.0
+			picture.set_pixel(x, y, Color.WHITE if inside else Color(1, 1, 1, 0))
+	dot_picture = ImageTexture.create_from_image(picture)
+
+func dot(node: CanvasItem, spot: Vector2, radius: float, color: Color):
+	var half := Vector2(radius, radius)
+	node.draw_texture_rect(dot_picture, Rect2(spot - half, half * 2.0), false, color)
+
+# The list of enemies, looked up once per physics step instead of by every enemy
+var enemy_list := []
+var listed_at := -1
+
+func get_enemies() -> Array:
+	var now := Engine.get_physics_frames()
+	if now != listed_at:
+		listed_at = now
+		enemy_list = get_tree().get_nodes_in_group("enemies")
+	return enemy_list
+
 # --- PARTICLES ---
 
 func burst(spot: Vector2, direction: Vector2, amount: int, color: Color, spread := 35.0, power := 1.0):
@@ -333,9 +384,20 @@ func get_room() -> Node:
 
 func get_holder() -> Node:
 	var room := get_room()
-	if room == null:
+	if room != null:
+		return room.get_node_or_null("Decals")
+
+	# Test scenes have no rooms, so give them a plain floor to draw on
+	var scene := get_tree().current_scene
+	if scene == null or scene.has_node("Floor"):
 		return null
-	return room.get_node_or_null("Decals")
+	var holder := scene.get_node_or_null("TestFloor")
+	if holder == null:
+		holder = Node2D.new()
+		holder.name = "TestFloor"
+		holder.z_index = -1
+		scene.add_child(holder)
+	return holder
 
 func add_decal(decal: Node2D) -> bool:
 	var holder := get_holder()
@@ -419,7 +481,7 @@ func corpse(body: Node2D, push: Vector2, leg_color: Color, dark: Color, big := 1
 
 	var landing := remains.position + push.limit_length(700.0) * 0.16
 	var room = get_room()
-	if "half" in room:
+	if room != null and "half" in room:
 		var limit: Vector2 = room.half - Vector2(40, 40)
 		landing = landing.clamp(-limit, limit)
 	var tween := remains.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
@@ -489,18 +551,18 @@ func landing_mark(spot: Vector2, radius: float, seconds: float) -> Node2D:
 	return mark
 
 func ember(spot: Vector2, color: Color):
-	var dot := Polygon2D.new()
-	dot.polygon = PackedVector2Array([Vector2(-3, -3), Vector2(3, -3), Vector2(3, 3), Vector2(-3, 3)])
-	dot.color = color.lightened(randf_range(0.0, 0.4))
-	dot.material = bright
-	dot.z_index = 3
-	dot.position = spot + Vector2(randf_range(-34, 34), randf_range(-26, 26))
-	dot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	get_tree().current_scene.add_child(dot)
-	var tween := dot.create_tween().set_parallel()
-	tween.tween_property(dot, "position", dot.position + Vector2(randf_range(-14, 14), -60), 0.6)
-	tween.tween_property(dot, "scale", Vector2.ZERO, 0.6)
-	tween.chain().tween_callback(dot.queue_free)
+	var bit := Polygon2D.new()
+	bit.polygon = PackedVector2Array([Vector2(-3, -3), Vector2(3, -3), Vector2(3, 3), Vector2(-3, 3)])
+	bit.color = color.lightened(randf_range(0.0, 0.4))
+	bit.material = bright
+	bit.z_index = 3
+	bit.position = spot + Vector2(randf_range(-34, 34), randf_range(-26, 26))
+	bit.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	get_tree().current_scene.add_child(bit)
+	var tween := bit.create_tween().set_parallel()
+	tween.tween_property(bit, "position", bit.position + Vector2(randf_range(-14, 14), -60), 0.6)
+	tween.tween_property(bit, "scale", Vector2.ZERO, 0.6)
+	tween.chain().tween_callback(bit.queue_free)
 
 func crack(spot: Vector2, radius: float):
 	# Broken ground that stays where you slammed
@@ -660,6 +722,8 @@ func play(sound: String, pitch := 1.0, volume := 0.0, steady := false):
 	s.stream = version[0]
 	s.set_meta("sound", sound)
 	s.pitch_scale = pitch if steady else pitch * randf_range(0.92, 1.08)
+	if version.size() > 3:
+		s.pitch_scale *= version[3]
 	s.volume_db = volume + version[1]
 	s.process_mode = Node.PROCESS_MODE_ALWAYS
 	s.finished.connect(s.queue_free)

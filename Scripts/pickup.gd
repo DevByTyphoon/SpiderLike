@@ -42,13 +42,13 @@ func _draw():
 	if kind == "heart":
 		var color := Color("e8283c")
 		for side: float in [-1.0, 1.0]:
-			draw_circle(hop + Vector2(6.0 * side, -4), 10.0, Color("140e0e"))
+			Juice.dot(self, hop + Vector2(6.0 * side, -4), 10.0, Color("140e0e"))
 		draw_colored_polygon(PackedVector2Array([hop + Vector2(-16, 0), hop + Vector2(16, 0), hop + Vector2(0, 19)]), Color("140e0e"))
 		for side: float in [-1.0, 1.0]:
-			draw_circle(hop + Vector2(6.0 * side, -4), 7.0, color)
+			Juice.dot(self, hop + Vector2(6.0 * side, -4), 7.0, color)
 		draw_colored_polygon(PackedVector2Array([hop + Vector2(-12, 0), hop + Vector2(12, 0), hop + Vector2(0, 14)]), color)
-		draw_circle(hop + Vector2(-7, -6), 2.5, Color.WHITE)
+		Juice.dot(self, hop + Vector2(-7, -6), 2.5, Color.WHITE)
 	else:
-		draw_circle(hop, 9.0, Color("1a2826"))
-		draw_circle(hop, 7.0, Color("d8f4ee"))
+		Juice.dot(self, hop, 9.0, Color("1a2826"))
+		Juice.dot(self, hop, 7.0, Color("d8f4ee"))
 		draw_arc(hop, 4.0, time, time + 4.0, 10, Color("60d8c8"), 2.0)

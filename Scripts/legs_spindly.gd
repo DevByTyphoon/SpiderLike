@@ -55,7 +55,7 @@ func _physics_process(delta):
 
 func trail(delta):
 	for leg in legs:
-		var goal: Vector2 = body.to_global(leg.rest)
+		var goal: Vector2 = new_spot * (leg.rest as Vector2)
 		leg.step = 1.0
 		leg.foot = leg.foot.lerp(goal, 1.0 - exp(-25.0 * delta))
 		leg.foot = goal + (leg.foot - goal).limit_length(90.0 * leg_size)
@@ -68,7 +68,7 @@ func walk(move: Vector2, delta: float):
 
 	var limit := step_distance if move.length() > 20.0 else step_distance * 0.5
 	for leg in legs:
-		var goal: Vector2 = body.to_global(leg.rest) + move * step_time * 0.5
+		var goal: Vector2 = new_spot * (leg.rest as Vector2) + move * step_time * 0.5
 		var gap: float = goal.distance_to(leg.foot)
 		var my_turn: bool = not busy[1 - leg.group]
 		var hurry := gap > 80.0 * leg_size
@@ -96,6 +96,8 @@ func _draw():
 		between = Engine.get_physics_interpolation_fraction()
 	var to_local_spot := old_spot.interpolate_with(new_spot, between).affine_inverse()
 
+	# All the outlines first, then all the colors, which is much faster
+	var shapes := []
 	for leg in legs:
 		var hip: Vector2 = leg.hip
 		var foot: Vector2 = to_local_spot * (leg.foot as Vector2)
@@ -111,12 +113,16 @@ func _draw():
 		var ankle := hip + reach * 0.68 + out * 0.62
 		var tip := foot + (foot - ankle).normalized() * 2.0
 
-		# Dark outline first, then the leg on top, thinner toward the foot
 		draw_line(hip, knee, dark, 8.0)
 		draw_line(knee, ankle, dark, 6.0)
 		draw_line(ankle, tip, dark, 6.0)
-		draw_circle(knee, 4.0, dark)
-		draw_line(hip, knee, main, 4.0)
-		draw_line(knee, ankle, main, 2.0)
-		draw_line(ankle, foot, light, 2.0)
-		draw_circle(knee, 2.0, light)
+		shapes.append(PackedVector2Array([hip, knee, ankle, foot]))
+
+	for shape: PackedVector2Array in shapes:
+		Juice.dot(self, shape[1], 4.0, dark)
+	for shape: PackedVector2Array in shapes:
+		draw_line(shape[0], shape[1], main, 4.0)
+		draw_line(shape[1], shape[2], main, 2.0)
+		draw_line(shape[2], shape[3], light, 2.0)
+	for shape: PackedVector2Array in shapes:
+		Juice.dot(self, shape[1], 2.0, light)

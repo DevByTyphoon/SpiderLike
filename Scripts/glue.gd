@@ -46,7 +46,7 @@ func _draw():
 		for i in 7:
 			var spot := Vector2.RIGHT.rotated(TAU * i / 7.0) * (22.0 + (i % 3) * 7.0)
 			draw_line(Vector2.ZERO, spot, goo, 4.0)
-			draw_circle(spot, 6.0, goo)
+			Juice.dot(self, spot, 6.0, goo)
 	else:
-		draw_circle(Vector2.ZERO, 10.0, Color("5a6b3a"))
-		draw_circle(Vector2.ZERO, 8.0, goo)
+		Juice.dot(self, Vector2.ZERO, 10.0, Color("5a6b3a"))
+		Juice.dot(self, Vector2.ZERO, 8.0, goo)

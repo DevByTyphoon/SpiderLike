@@ -1,7 +1,5 @@
 extends Node2D
 
-signal stepped
-
 @export var step_time := 0.13
 @export var leg_color := Color("8a5418")
 @export var outline_color := Color("302117")
@@ -12,10 +10,11 @@ signal stepped
 @export var hairs := 3
 @export var hair_length := 3.0
 
-const HIPS: Array[float] = [24.0, 16.0, 6.0, -2.0]
-const ANGLES: Array[float] = [32.0, 65.0, 115.0, 148.0]
-const REACH: Array[float] = [46.0, 38.0, 38.0, 50.0]
-const BENDS: Array[float] = [1.0, -0.35, 0.35, -1.0]
+# The stance. Other spiders can change these in _init()
+var hip_spots: Array[float] = [24.0, 16.0, 6.0, -2.0]
+var angles: Array[float] = [32.0, 65.0, 115.0, 148.0]
+var reaches: Array[float] = [46.0, 38.0, 38.0, 50.0]
+var bends: Array[float] = [1.0, -0.35, 0.35, -1.0]
 
 var legs := []
 var spin := 0.0
@@ -35,9 +34,9 @@ func _ready():
 	old_spot = new_spot
 	for side: float in [-1.0, 1.0]:
 		for i in 4:
-			var hip := Vector2(HIPS[i], hip_width * side) * leg_size
-			var angle := deg_to_rad(ANGLES[i]) * side
-			var rest := hip + Vector2.RIGHT.rotated(angle) * REACH[i] * leg_size
+			var hip := Vector2(hip_spots[i], hip_width * side) * leg_size
+			var angle := deg_to_rad(angles[i]) * side
+			var rest := hip + Vector2.RIGHT.rotated(angle) * reaches[i] * leg_size
 			var foot := body.to_global(rest)
 			legs.append({
 				"hip": hip,
@@ -46,8 +45,8 @@ func _ready():
 				"from": foot,
 				"step": 1.0,
 				"group": (i + (1 if side > 0.0 else 0)) % 2,
-				"bend": BENDS[i] * side,
-				"segment": REACH[i] * leg_size * 0.62,
+				"bend": bends[i] * side,
+				"segment": reaches[i] * leg_size * 0.62,
 			})
 
 func _process(_delta):
@@ -84,13 +83,12 @@ func _physics_process(delta):
 
 func trail(delta):
 	for leg in legs:
-		var goal: Vector2 = body.to_global(leg.rest)
+		var goal: Vector2 = new_spot * (leg.rest as Vector2)
 		leg.step = 1.0
 		leg.foot = leg.foot.lerp(goal, 1.0 - exp(-30.0 * delta))
 		leg.foot = goal + (leg.foot - goal).limit_length(50.0 * leg_size)
 
 func walk(move: Vector2, delta: float):
-	var landed := false
 	var busy := [false, false]
 	for leg in legs:
 		if leg.step < 1.0:
@@ -98,7 +96,7 @@ func walk(move: Vector2, delta: float):
 
 	var limit := step_distance if move.length() > 20.0 else step_distance * 0.4
 	for leg in legs:
-		var goal: Vector2 = body.to_global(leg.rest) + move * step_time * 0.5
+		var goal: Vector2 = new_spot * (leg.rest as Vector2) + move * step_time * 0.5
 		var gap: float = goal.distance_to(leg.foot)
 		var my_turn: bool = not busy[1 - leg.group]
 		var hurry := gap > 60.0 * leg_size
@@ -110,10 +108,7 @@ func walk(move: Vector2, delta: float):
 			var pace := 1.8 if hurry else 1.0
 			leg.step = minf(leg.step + delta / step_time * pace, 1.0)
 			leg.foot = leg.from.lerp(goal, smoothstep(0.0, 1.0, leg.step))
-			landed = landed or leg.step >= 1.0
 		leg.foot = goal + (leg.foot - goal).limit_length(70.0 * leg_size)
-	if landed:
-		stepped.emit()
 
 func _draw():
 	var fade := 1.0
@@ -127,6 +122,12 @@ func _draw():
 		between = Engine.get_physics_interpolation_fraction()
 	var to_local_spot := old_spot.interpolate_with(new_spot, between).affine_inverse()
 
+	# Work out every leg first, then draw all the outlines, then all the colors.
+	# Drawing the same kind of thing in a row is much faster
+	var dark := Color(outline_color, fade)
+	var hips := PackedVector2Array()
+	var knees := PackedVector2Array()
+	var feet := PackedVector2Array()
 	for leg in legs:
 		var hip: Vector2 = leg.hip.rotated(spin)
 		var foot: Vector2 = to_local_spot * (leg.foot as Vector2)
@@ -137,17 +138,25 @@ func _draw():
 		var height := sqrt(maxf(segment * segment - half * half, 0.0)) * 0.5
 		height += sin(PI * leg.step) * 8.0 * leg_size
 		var knee := hip + reach / 2.0 + reach.normalized().orthogonal() * -height * bend
-		var dark := Color(outline_color, fade)
-		var tip := foot + (foot - knee).normalized() * 2.0
-		draw_hairs(hip, knee, dark)
-		draw_hairs(knee, foot, dark)
-		draw_leg(hip, knee, tip, dark, thickness + 4.0)
-		draw_leg(hip, knee, foot, Color(leg_color, fade), thickness)
+		hips.append(hip)
+		knees.append(knee)
+		feet.append(foot)
+		if hairs > 0:
+			draw_hairs(hip, knee, dark)
+			draw_hairs(knee, foot, dark)
 
-func draw_leg(hip: Vector2, knee: Vector2, foot: Vector2, color: Color, width: float):
-	draw_line(hip, knee, color, width)
-	draw_line(knee, foot, color, width)
-	draw_circle(knee, width / 2.0, color)
+	var tips := PackedVector2Array()
+	for i in feet.size():
+		tips.append(feet[i] + (feet[i] - knees[i]).normalized() * 2.0)
+	draw_legs(hips, knees, tips, dark, thickness + 4.0)
+	draw_legs(hips, knees, feet, Color(leg_color, fade), thickness)
+
+func draw_legs(hips: PackedVector2Array, knees: PackedVector2Array, feet: PackedVector2Array, color: Color, width: float):
+	for i in hips.size():
+		draw_line(hips[i], knees[i], color, width)
+		draw_line(knees[i], feet[i], color, width)
+	for knee in knees:
+		Juice.dot(self, knee, width / 2.0, color)
 
 func draw_hairs(start: Vector2, end: Vector2, color: Color):
 	var along := (end - start).normalized()

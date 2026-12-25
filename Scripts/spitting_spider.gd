@@ -93,5 +93,5 @@ func _draw():
 	var color := Color.WHITE if aim_left <= lock_time else GREEN
 	var spot := 34.0
 	while spot < reach:
-		draw_circle(forward * spot, 3.0, color)
+		Juice.dot(self, forward * spot, 3.0, color)
 		spot += 18.0

@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://8n2335qqixad"]
+
+[ext_resource type="PackedScene" path="res://Scenes/trapdoor_spider.tscn" id="1_ia1lp"]
+[ext_resource type="PackedScene" uid="uid://hvrga87r4mmu" path="res://Scenes/Player.tscn" id="2_sasra"]
+
+[node name="Test Scene" type="Node" unique_id=572178593]
+
+[node name="TrapdoorSpider" parent="." unique_id=772839328 instance=ExtResource("1_ia1lp")]
+position = Vector2(20, -1)
+
+[node name="Player" parent="." unique_id=2098768805 instance=ExtResource("2_sasra")]
+position = Vector2(2, 143)
+charge_time = 0.6
+charged_damage = 3

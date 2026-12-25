@@ -64,6 +64,6 @@ func _draw():
 	var fade := look.modulate.a
 	for eye in eyes:
 		var spot: Vector2 = look.transform * (head.transform * (eye as Vector2))
-		draw_circle(spot, 5.0 + 8.0 * anger, Color(shine, (0.16 + 0.3 * anger) * fade))
+		Juice.dot(self, spot, 5.0 + 8.0 * anger, Color(shine, (0.16 + 0.3 * anger) * fade))
 		var dot := Vector2(2, 2) * (1.0 + anger)
 		draw_rect(Rect2(spot - dot / 2.0, dot), Color(shine.lightened(0.45), fade))

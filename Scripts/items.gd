@@ -223,7 +223,7 @@ func _draw():
 		for i in 3:
 			var spot := fly_spot(i)
 			var flap := sin(time * 60.0 + i) * 4.0
-			draw_circle(spot, 6.0, Color("141a20"))
-			draw_circle(spot, 4.0, Color("4a6a80"))
+			Juice.dot(self, spot, 6.0, Color("141a20"))
+			Juice.dot(self, spot, 4.0, Color("4a6a80"))
 			draw_line(spot, spot + Vector2(-8, -6 + flap), Color(0.8, 0.95, 1.0, 0.7), 3.0)
 			draw_line(spot, spot + Vector2(8, -6 - flap), Color(0.8, 0.95, 1.0, 0.7), 3.0)

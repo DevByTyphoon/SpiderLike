@@ -398,11 +398,13 @@ func paint_shadows(node: Node2D):
 		for who in get_tree().get_nodes_in_group(group):
 			if group == "player" and not who.get_node("Body").visible:
 				continue
+			if group == "enemies" and who.buried:
+				continue
 			var spot: Vector2 = who.global_position - who.velocity * behind
 			# The higher something jumps, the smaller its shadow gets
 			var high: float = who.height / who.leap_high if group != "babies" else 0.0
 			node.draw_set_transform(spot + Vector2(0.15, 0.4) * radius, 0.0, Vector2(1.0, 0.65))
-			node.draw_circle(Vector2.ZERO, radius * (1.0 - 0.4 * high), Color(0, 0, 0, 0.32 + 0.1 * high))
+			Juice.dot(node, Vector2.ZERO, radius * (1.0 - 0.4 * high), Color(0, 0, 0, 0.32 + 0.1 * high))
 	node.draw_set_transform(Vector2.ZERO)
 
 # --- WALLS ---

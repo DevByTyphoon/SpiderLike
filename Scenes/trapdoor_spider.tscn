@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/trapdoor_spider.gd" id="1_trap"]
+[ext_resource type="Script" uid="uid://cwnsuvfc4ppwh" path="res://Scripts/fangs.gd" id="2_trap"]
+[ext_resource type="Script" path="res://Scripts/legs_trapdoor.gd" id="3_trap"]
+[ext_resource type="Texture2D" path="res://Assets/Sprites/Enemies/Trapdoor Spider/Trapdoor Spider Abdomen.png" id="4_trap"]
+[ext_resource type="Texture2D" path="res://Assets/Sprites/Enemies/Trapdoor Spider/Trapdoor Spider Head.png" id="5_trap"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_a"]
+size = Vector2(14, 13)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_b"]
+size = Vector2(14.5, 21.5)
+
+[node name="TrapdoorSpider" type="CharacterBody2D"]
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("1_trap")
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Fangs" type="Node2D" parent="Body"]
+script = ExtResource("2_trap")
+
+[node name="Look" type="Node2D" parent="Body"]
+scale = Vector2(1.7, 1.7)
+
+[node name="Legs" type="Node2D" parent="Body"]
+script = ExtResource("3_trap")
+leg_color = Color(0.3529, 0.2039, 0.149, 1)
+outline_color = Color(0.11, 0.07, 0.06, 1)
+leg_size = 0.9
+thickness = 6.0
+hip_width = 9.0
+hairs = 0
+
+[node name="Abdomen" type="Sprite2D" parent="Body/Look"]
+texture = ExtResource("4_trap")
+
+[node name="Head" type="Sprite2D" parent="Body/Look"]
+texture = ExtResource("5_trap")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(7, 0)
+shape = SubResource("RectangleShape2D_a")
+
+[node name="HitArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitArea"]
+position = Vector2(25, 0)
+shape = SubResource("RectangleShape2D_b")

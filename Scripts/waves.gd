@@ -9,6 +9,7 @@ const Items := preload("res://Scripts/items.gd")
 const Pickup := preload("res://Scripts/pickup.gd")
 const Offer := preload("res://Scripts/offer.gd")
 const Pixels := preload("res://Scripts/pixels.gd")
+const SpeedTest := preload("res://Scripts/speed_test.gd")
 
 @export var spider_scene: PackedScene
 @export var spitter_scene: PackedScene
@@ -41,6 +42,8 @@ var room_is_clear := false
 var webs := 0
 var web_pop := 0.0
 var fights_won := 0
+var trapdoor_scene: PackedScene
+var met_trapdoor := false
 var rooms_cleared := 0
 
 var curtain: ColorRect
@@ -55,6 +58,7 @@ var banner_tween: Tween
 
 func _ready():
 	add_to_group("run")
+	trapdoor_scene = load("res://Scenes/trapdoor_spider.tscn")
 	await get_tree().process_frame
 	player = get_tree().get_first_node_in_group("player")
 	player.add_child(Room.light(Color("ffe8c8"), 5.0, 0.55))
@@ -65,6 +69,11 @@ func _ready():
 	menus = Menus.new()
 	menus.run = self
 	add_child(menus)
+	# Press F3 to test the speed. It only exists in the editor, never in a build
+	if OS.has_feature("editor"):
+		var test := SpeedTest.new()
+		test.run = self
+		add_child(test)
 	run_game()
 
 func _process(delta):
@@ -263,13 +272,18 @@ func fight(cell: Dictionary):
 
 func spawn(champion: bool):
 	var spot: Vector2 = room.free_spot(player.global_position, 300.0)
-	# A burrow opens up first, so you get a warning
-	room.dig_hole(spot)
+	var scene := spider_scene
+	if wants_trapdoor():
+		scene = trapdoor_scene
+		met_trapdoor = true
+	elif spitter_scene and rooms_cleared >= 1 and randf() < minf(0.12 + 0.07 * floor_number, 0.4):
+		scene = spitter_scene
+
+	# A burrow opens up first, so you get a warning. Trapdoors only puff some dirt
+	if scene != trapdoor_scene:
+		room.dig_hole(spot)
 	Juice.burst(spot, Vector2.UP, 10, Color.LIGHT_GRAY, 180.0, 0.4)
 	await pause(0.6)
-	var scene := spider_scene
-	if spitter_scene and rooms_cleared >= 1 and randf() < minf(0.12 + 0.07 * floor_number, 0.4):
-		scene = spitter_scene
 	var spider := scene.instantiate()
 	spider.position = spot
 	spider.champion = champion
@@ -278,6 +292,15 @@ func spawn(champion: bool):
 	toughen(spider, get_level().health + int((floor_number - 1) / 2.0), get_level().speed * (1.0 + 0.06 * (floor_number - 1)))
 	get_parent().add_child(spider)
 	Juice.burst(spot, Vector2.UP, 16, Color.LIGHT_GRAY, 180.0, 0.7)
+
+func wants_trapdoor() -> bool:
+	# The first one always shows up in your second fight
+	if trapdoor_scene == null or rooms_cleared < 1:
+		return false
+	if not met_trapdoor:
+		return true
+	var hiding := Juice.get_enemies().filter(func(enemy): return is_instance_valid(enemy) and enemy.buried)
+	return hiding.size() < 4 and randf() < minf(0.1 + 0.05 * floor_number, 0.25)
 
 func toughen(spider, extra_health: int, speed: float):
 	spider.max_health += extra_health

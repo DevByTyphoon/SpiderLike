@@ -54,18 +54,7 @@ func _ready():
 	add_keys()
 	add_child(Abilities.new())
 	material = Juice.bright
-	var shader := Shader.new()
-	shader.code = """
-shader_type canvas_item;
-uniform vec4 tint : source_color = vec4(1.0);
-uniform float amount = 0.0;
-void fragment() {
-	COLOR.rgb = mix(COLOR.rgb, tint.rgb, amount);
-}
-"""
-	var paint := ShaderMaterial.new()
-	paint.shader = shader
-	sprite.material = paint
+	sprite.material = Juice.flash_paint()
 	for part in sprite.get_children():
 		part.use_parent_material = true
 
@@ -73,16 +62,61 @@ void fragment() {
 	$Body.add_child(flair)
 	$Body/BiteArea/CollisionShape2D.shape.radius = 24.0
 	flair.setup(sprite, [Vector2(13.5, -2.5), Vector2(13.5, 2.5)], EYE_SHINE, false)
-	$Body/Legs.stepped.connect(on_step)
+	make_feet()
 
-var next_step := 0
+# --- FOOTSTEPS ---
+# All eight feet tap one after another, in two groups of four like a real spider:
+# trrrp-trrrp-trrrp. It follows the ground you cover, so the speed always matches
 
-func on_step():
-	# Eight legs land a lot, so only some of them make a sound
-	if velocity.length() < 80.0 or height > 0.0 or Time.get_ticks_msec() < next_step:
+const TAP_GAP := 8.0           # ground covered between two feet in a group
+const GROUP_GAP := 20.0        # ground covered between the two groups
+const TAP_PITCH := 0.07        # how much each tap changes at random
+const TAP_VOLUME := -9.0       # quiet, because there are a lot of them
+
+# Each foot always sounds like itself: [which recording, pitch, volume]
+const FEET := [
+	[0, 1.22, -1.0], [1, 1.0, 0.0], [2, 1.1, -2.0], [1, 0.84, 1.0],
+	[2, 1.28, -1.0], [0, 1.04, 0.0], [1, 1.14, -2.0], [0, 0.88, 1.0],
+]
+var feet: AudioStreamPlayer
+var taps := []
+var next_foot := 0
+var until_tap := 0.0
+
+func make_feet():
+	# One player that can overlap lots of short sounds, so this costs very little
+	var stream := AudioStreamPolyphonic.new()
+	stream.polyphony = 16
+	feet = AudioStreamPlayer.new()
+	feet.stream = stream
+	add_child(feet)
+
+func update_steps(delta):
+	# Only walking counts, not dodges, lunges, or jumps
+	if velocity.length() < 40.0 or dodge_left > 0.0 or is_busy() or height > 0.0:
 		return
-	next_step = Time.get_ticks_msec() + 130
-	Juice.play("step", 1.0, -3.0)
+	until_tap -= velocity.length() * delta
+	if until_tap > 0.0:
+		return
+	tap(next_foot)
+	next_foot = (next_foot + 1) % 8
+	until_tap = (GROUP_GAP if next_foot % 4 == 0 else TAP_GAP) * randf_range(0.8, 1.2)
+
+func tap(foot: int):
+	if not feet.playing:
+		feet.play()
+		taps.clear()
+	var voices := feet.get_stream_playback() as AudioStreamPlaybackPolyphonic
+	if voices == null:
+		return
+	# Cut off old taps to make room, since the recordings have silence at the end
+	if taps.size() >= 12:
+		voices.stop_stream(taps.pop_front())
+	var info: Array = FEET[foot]
+	var version: Array = Juice.sounds["step"][info[0]]
+	var pitch: float = version[3] * info[1] * randf_range(1.0 - TAP_PITCH, 1.0 + TAP_PITCH)
+	var volume: float = version[1] + info[2] + TAP_VOLUME + randf_range(-1.5, 1.5)
+	taps.append(voices.play_stream(version[0], version[2], volume, pitch))
 
 func set_tint(color: Color, amount: float):
 	sprite.material.set_shader_parameter("tint", color)
@@ -123,6 +157,7 @@ func _physics_process(delta):
 			rate = turn_accel
 		velocity = velocity.move_toward(input * top_speed, rate * delta)
 	move_and_slide()
+	update_steps(delta)
 
 	if lunge_left <= 0.0 and dodge_left <= 0.0 and not swinging:
 		var target := (get_global_mouse_position() - global_position).angle()
@@ -400,7 +435,7 @@ func aim_at_enemy(far := 190.0, degrees := 32.0) -> float:
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		var way: Vector2 = enemy.global_position - global_position
 		var off := absf(angle_difference(aim, way.angle()))
-		if way.length() < far and off < best and not enemy.dead:
+		if way.length() < far and off < best and not enemy.dead and not enemy.buried:
 			best = off
 			result = way.angle()
 	return result
@@ -748,7 +783,7 @@ func draw_web_aim(way: Vector2, color: Color):
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		var gap: Vector2 = enemy.global_position - global_position
 		var along := gap.dot(way)
-		if not enemy.dead and along > 20.0 and along < reach and absf(gap.cross(way)) < 28.0:
+		if not enemy.dead and not enemy.buried and along > 20.0 and along < reach and absf(gap.cross(way)) < 28.0:
 			reach = along
 			target = enemy
 
@@ -765,7 +800,7 @@ func draw_web_aim(way: Vector2, color: Color):
 	if target != null:
 		var middle: Vector2 = target.global_position - global_position
 		draw_arc(middle, 34.0, 0.0, TAU, 24, GOLD, 5.0)
-		draw_circle(middle, 32.0, Color(GOLD, 0.15))
+		Juice.dot(self, middle, 32.0, Color(GOLD, 0.15))
 
 func shoot_web(aimed := false):
 	web_wait = web_cooldown * style_speed
@@ -969,7 +1004,7 @@ func _draw():
 	if counter_left > 0.0:
 		var open := counter_left / COUNTER_TIME
 		draw_arc(Vector2.ZERO, 62.0, 0.0, TAU, 32, Color(1, 1, 1, 0.35 + 0.6 * open), 5.0)
-		draw_circle(Vector2.ZERO, 60.0, Color(rank_color, 0.12))
+		Juice.dot(self, Vector2.ZERO, 60.0, Color(rank_color, 0.12))
 	if not charging or get_charge() <= 0.0:
 		return
 
@@ -992,7 +1027,7 @@ func _draw():
 		]), Color(color, 0.25 + 0.65 * along), 4.0)
 		spot += 30.0
 	draw_arc(forward * distance, 18.0 + 5.0 * amount, 0.0, TAU, 20, color, 4.0)
-	draw_circle(forward * distance, 5.0, color)
+	Juice.dot(self, forward * distance, 5.0, color)
 
 	# A ring shuts around you. Let go right as it closes for a Perfect
 	var closing := 70.0 - 40.0 * amount
