@@ -11,13 +11,13 @@ config_version=5
 [application]
 
 config/name="SpiderLike"
-run/main_scene="uid://cdhcu2i58pyqc"
+run/main_scene="res://Scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 
 [autoload]
 
-Juice="*uid://dsqpk682eorwi"
+Juice="*res://Scripts/juice.gd"
 
 [display]
 
