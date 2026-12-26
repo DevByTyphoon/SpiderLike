@@ -5,6 +5,7 @@ extends RefCounted
 #
 # One pixel on the sheet is two units in the world, the same as the spiders.
 
+const Pieces := preload("res://Scripts/den_pieces.gd")
 const FOLDER := "res://Assets/Sprites/Rooms/"
 const FACE := 96.0        # how tall the wall at the top of the room is
 const GAP := 100.0        # half of a doorway
@@ -12,112 +13,42 @@ const FAR := 800.0
 const BOULDERS := [13, 16, 19, 22, 25, 28, 31, 34]
 const WEBS := [35, 40, 45, 50, 55]
 
-# How each sheet's floor is colored, and what glows
+# How each floor is colored, and what glows.
+#   ground  = moss, dirt, ice, or silk. Changes the pattern on the floor
+#   beams   = how bright the light falling in is
+#   details = what's lying around, and how much of it
 const LOOKS := {
 	"Mossy Den": {
 		"low": Color("2a372d"), "mid": Color("334236"), "high": Color("3b4c3d"), "wall": Color("171d18"),
 		"beam": Color("d8f090"), "lamp": Color("ff9050"), "eyes": Color("ff5a3c"), "fly": Color("d8f870"),
+		"ground": 0, "beams": 1.0,
+		"details": {"pebble": 45.0, "leaf": 70.0, "clover": 100.0, "tuft": 190.0},
 	},
-}
-
-# Where each piece is on the sheet: x, y, width, height, and which pixel is its anchor
-const PIECES := {
-	"archway": [529, 447, 100, 62, 50, 62],
-	"boulder13_0": [631, 447, 58, 58, 29, 29],
-	"boulder13_1": [691, 447, 58, 58, 29, 29],
-	"boulder16_0": [397, 447, 64, 64, 32, 32],
-	"boulder16_1": [463, 447, 64, 64, 32, 32],
-	"boulder19_0": [571, 361, 70, 70, 35, 35],
-	"boulder19_1": [643, 361, 70, 70, 35, 35],
-	"boulder22_0": [255, 361, 76, 76, 38, 38],
-	"boulder22_1": [333, 361, 76, 76, 38, 38],
-	"boulder25_0": [87, 361, 82, 82, 41, 41],
-	"boulder25_1": [171, 361, 82, 82, 41, 41],
-	"boulder28_0": [555, 259, 88, 88, 44, 44],
-	"boulder28_1": [645, 259, 88, 88, 44, 44],
-	"boulder31_0": [267, 259, 94, 94, 47, 47],
-	"boulder31_1": [363, 259, 94, 94, 47, 47],
-	"boulder34_0": [1, 259, 100, 100, 50, 50],
-	"boulder34_1": [103, 259, 100, 100, 50, 50],
-	"burrow0": [533, 570, 42, 38, 21, 19],
-	"burrow1": [133, 654, 34, 32, 17, 16],
-	"burrow2": [93, 654, 38, 34, 19, 17],
-	"clover0": [639, 654, 14, 12, 6, 6],
-	"clover1": [655, 654, 14, 12, 6, 6],
-	"clover2": [671, 654, 14, 12, 6, 6],
-	"clump0": [669, 616, 44, 34, 22, 17],
-	"clump1": [715, 616, 44, 34, 22, 17],
-	"clump2": [1, 654, 44, 34, 22, 17],
-	"clump3": [47, 654, 44, 34, 22, 17],
-	"cob0": [379, 515, 47, 47, 1, 1],
-	"cob1": [577, 570, 37, 37, 1, 1],
-	"cocoon0": [517, 616, 36, 36, 18, 17],
-	"cocoon1": [555, 616, 36, 36, 18, 17],
-	"cocoon2": [593, 616, 36, 36, 18, 17],
-	"cocoon3": [631, 616, 36, 36, 18, 17],
-	"dark": [161, 1, 128, 128, 0, 0],
-	"door": [629, 1, 42, 104, 21, 52],
-	"eggs0": [301, 654, 30, 22, 15, 12],
-	"eggs1": [333, 654, 30, 22, 15, 12],
-	"face": [1, 515, 256, 53, 0, 0],
-	"hole0": [259, 515, 58, 50, 29, 25],
-	"hole1": [319, 515, 58, 50, 29, 25],
-	"leaf0": [15, 690, 8, 6, 3, 3],
-	"leaf1": [25, 690, 8, 6, 3, 3],
-	"leaf2": [35, 690, 8, 6, 3, 3],
-	"left0": [1, 1, 38, 256, 26, 0],
-	"left1": [81, 1, 38, 256, 26, 0],
-	"low0": [1, 616, 256, 36, 0, 11],
-	"low1": [259, 616, 256, 36, 0, 11],
-	"moss0": [437, 654, 24, 20, 12, 11],
-	"moss1": [463, 654, 24, 20, 12, 11],
-	"moss2": [489, 654, 24, 20, 12, 11],
-	"moss3": [515, 654, 24, 20, 12, 11],
-	"moss4": [541, 654, 24, 20, 12, 11],
-	"pebble0": [687, 654, 14, 10, 6, 5],
-	"pebble1": [703, 654, 14, 10, 6, 5],
-	"pebble2": [719, 654, 14, 10, 6, 5],
-	"pit": [407, 1, 114, 108, 57, 54],
-	"post0": [487, 361, 40, 72, 20, 60],
-	"post1": [529, 361, 40, 72, 20, 60],
-	"right0": [41, 1, 38, 256, 12, 0],
-	"right1": [121, 1, 38, 256, 12, 0],
-	"rim0": [428, 515, 256, 44, 0, 17],
-	"rim1": [1, 570, 256, 44, 0, 17],
-	"root0": [1, 447, 64, 66, 32, 3],
-	"root1": [67, 447, 64, 66, 32, 3],
-	"root2": [133, 447, 64, 66, 32, 3],
-	"root3": [199, 447, 64, 66, 32, 3],
-	"root4": [265, 447, 64, 66, 32, 3],
-	"root5": [331, 447, 64, 66, 32, 3],
-	"shroom0": [193, 654, 34, 24, 14, 16],
-	"shroom1": [229, 654, 34, 24, 14, 16],
-	"shroom2": [265, 654, 34, 24, 14, 16],
-	"side0": [365, 654, 34, 20, 14, 10],
-	"side1": [401, 654, 34, 20, 20, 10],
-	"side2": [169, 654, 22, 32, 11, 20],
-	"silk0": [411, 570, 60, 40, 0, 2],
-	"silk1": [347, 570, 62, 40, 0, 2],
-	"silk2": [473, 570, 58, 40, 0, 2],
-	"silk3": [259, 570, 86, 40, 0, 2],
-	"stone0": [567, 654, 16, 14, 8, 7],
-	"stone1": [585, 654, 16, 14, 8, 7],
-	"stone2": [603, 654, 16, 14, 8, 7],
-	"stone3": [621, 654, 16, 14, 8, 7],
-	"tuft0": [735, 654, 12, 9, 5, 7],
-	"tuft1": [749, 654, 12, 9, 5, 7],
-	"tuft2": [1, 690, 12, 9, 5, 7],
-	"tunnel": [205, 259, 60, 100, 0, 50],
-	"web35": [411, 361, 74, 74, 37, 37],
-	"web40": [1, 361, 84, 84, 42, 42],
-	"web45": [459, 259, 94, 94, 47, 47],
-	"web50": [523, 1, 104, 104, 52, 52],
-	"web55": [291, 1, 114, 114, 57, 57],
+	"Old Burrow": {
+		"low": Color("352821"), "mid": Color("3f3129"), "high": Color("493a30"), "wall": Color("1c120c"),
+		"beam": Color("ffb060"), "lamp": Color("ffa040"), "eyes": Color("ffb030"), "fly": Color("ffc870"),
+		"ground": 1, "beams": 0.45,
+		"details": {"tuft": 90.0, "pebble": 55.0, "clover": 15.0, "leaf": 16.0},
+	},
+	"Cold Hollow": {
+		"low": Color("24405c"), "mid": Color("2b4b69"), "high": Color("325676"), "wall": Color("0f1728"),
+		"beam": Color("a0e8ff"), "lamp": Color("60d0ff"), "eyes": Color("a0f0ff"), "fly": Color("d0f4ff"),
+		"ground": 2, "beams": 0.6,
+		"details": {"clover": 13.0, "leaf": 26.0, "tuft": 45.0, "pebble": 34.0},
+	},
+	"The Nest": {
+		"low": Color("33263c"), "mid": Color("3a2c45"), "high": Color("44344f"), "wall": Color("0c0810"),
+		"beam": Color("ff90c8"), "lamp": Color("ff70b0"), "eyes": Color("ff80b8"), "fly": Color("ffb0d8"),
+		"ground": 3, "beams": 0.4,
+		"details": {"clover": 22.0, "tuft": 80.0, "leaf": 24.0, "pebble": 16.0},
+	},
 }
 
 var room
 var sheet: Texture2D
 var look: Dictionary
+var pieces: Dictionary
+var has_center := false   # the big thing in the middle of the top wall
 var homes := []           # [spot, how far apart the eyes are, when it blinks]
 var flies := []
 
@@ -128,12 +59,14 @@ func _init(new_room, theme_name: String):
 	room = new_room
 	sheet = load(FOLDER + theme_name + ".png")
 	look = LOOKS[theme_name]
+	pieces = Pieces.SHEETS[theme_name]
+	has_center = pieces.has("center") and not room.doors.has(Vector2i.UP) and room.new_random(21).randf() < 0.75
 
 # --- DRAWING PIECES ---
 
 func put(node: CanvasItem, piece: String, spot: Vector2, flip := Vector2.ONE, tint := Color.WHITE):
 	# Flip is (-1, 1) to mirror it, or (1, -1) to turn it upside down
-	var info: Array = PIECES[piece]
+	var info: Array = pieces[piece]
 	var big := Vector2(info[2], info[3]) * 2.0
 	var from := Rect2(info[0], info[1], info[2], info[3])
 	var corner := -Vector2(info[4], info[5]) * 2.0
@@ -147,7 +80,7 @@ func put(node: CanvasItem, piece: String, spot: Vector2, flip := Vector2.ONE, ti
 
 func strip(node: CanvasItem, piece: String, start: Vector2, length: float, down: bool, skip: int):
 	# Repeats a long piece along a wall. Skip starts it partway through
-	var info: Array = PIECES[piece]
+	var info: Array = pieces[piece]
 	var full: int = info[3] if down else info[2]
 	var left := int(length / 2.0)
 	var at := 0
@@ -208,13 +141,18 @@ func paint_walls(node: Node2D):
 		var x := random.randf_range(-half.x + 40.0, half.x - 40.0)
 		if not up or absf(x) > GAP + 30.0:
 			put(node, "stone%d" % random.randi_range(0, 3), Vector2(x, face + random.randf_range(50.0, 82.0)))
+	if has_center:
+		put(node, "center", Vector2(0, face))
+		if look.ground == 1:
+			for i in 3:
+				homes.append([Vector2(-34.0 + 34.0 * i, face + 74.0 - 8.0 * (i % 2)), [6.0, 10.0, 6.0][i], i * 2.7])
 
 	# Roots and burrows take turns, with silk strung up between them
 	var steps := maxi(int(half.x * 2.0 / 112.0), 4)
 	var roots := []
 	for i in range(1, steps):
 		var x := -half.x + half.x * 2.0 * i / steps + random.randf_range(-14.0, 14.0)
-		if up and absf(x) < GAP + 62.0:
+		if (up and absf(x) < GAP + 62.0) or (has_center and absf(x) < pieces.center[2] + 34.0):
 			continue
 		if i % 2 == 1:
 			roots.append(x)
@@ -235,6 +173,8 @@ func paint_walls(node: Node2D):
 	if up:
 		put(node, "post0", Vector2(-GAP, top))
 		put(node, "post1", Vector2(GAP, top))
+		if pieces.has("lintel"):
+			put(node, "lintel", Vector2(0, face + 4.0))
 
 	# Moss at the bottom of the wall
 	for i in int(half.x * 2.0 / 90.0):
@@ -245,7 +185,8 @@ func paint_walls(node: Node2D):
 		put(node, "eggs%d" % random.randi_range(0, 1), Vector2(-half.x + 40.0, top + 12.0))
 	if random.randf() < 0.5:
 		put(node, "eggs%d" % random.randi_range(0, 1), Vector2(half.x - 44.0, top + 10.0))
-	strip(node, "rim%d" % random.randi_range(0, 1), Vector2(-half.x - 12.0, face), half.x * 2.0 + 24.0, false, random.randi() % 256)
+	if pieces.has("rim0"):
+		strip(node, "rim%d" % random.randi_range(0, 1), Vector2(-half.x - 12.0, face), half.x * 2.0 + 24.0, false, random.randi() % 256)
 
 	# The other three sides
 	var kind := random.randi_range(0, 1)
@@ -275,7 +216,10 @@ func paint_walls(node: Node2D):
 		line_tunnel(node, random, Vector2(0, half.y), Vector2.DOWN)
 
 	for corner: Vector2 in [Vector2(-half.x - 12.0, face), Vector2(half.x + 12.0, face), Vector2(-half.x - 10.0, half.y + 10.0), Vector2(half.x + 10.0, half.y + 10.0)]:
-		put(node, "clump%d" % random.randi_range(0, 3), corner)
+		if pieces.has("corner0"):
+			put(node, "corner%d" % random.randi_range(0, 1), corner)
+		else:
+			put(node, "clump%d" % random.randi_range(0, 3), corner)
 
 func line_tunnel(node: Node2D, random: RandomNumberGenerator, middle: Vector2, out: Vector2):
 	# Moss grows into the doorway, and fades into the dark. Far ones go first
@@ -309,6 +253,7 @@ uniform vec4 mid_color : source_color;
 uniform vec4 high_color : source_color;
 uniform vec4 beam_color : source_color;
 uniform vec2 pixels;
+uniform int ground;
 uniform vec3 beam_a;
 uniform vec3 beam_b;
 uniform vec3 beam_c;
@@ -329,6 +274,33 @@ void fragment() {
 	float dots = (BAYER[cell.y * 4 + cell.x] + 0.5) / 16.0;
 	float height = texture(TEXTURE, UV).r + (dots - 0.5) * 0.13;
 	vec3 color = height < 0.4 ? low_color.rgb : (height > 0.62 ? high_color.rgb : mid_color.rgb);
+	if (ground == 1) {
+		// Packed earth, worn into long layers
+		float layer = texture(TEXTURE, vec2(UV.x * 0.35, fract(UV.y * 1.7))).r + (dots - 0.5) * 0.2;
+		color = layer < 0.38 ? low_color.rgb : (layer > 0.64 ? high_color.rgb : mid_color.rgb);
+	} else if (ground == 2) {
+		// A frozen pond. Deep dark water shows through where the ice is thin
+		float deep = texture(TEXTURE, UV).r;
+		color = mid_color.rgb;
+		if (deep < 0.4) {
+			color = (0.4 - deep) * 7.0 > dots ? low_color.rgb * 0.85 : low_color.rgb;
+		} else if (deep < 0.418) {
+			color = high_color.rgb;
+		} else if (mod(spot.x + spot.y * 0.7, 46.0) < 4.0 && mod(spot.y, 27.0) < 19.0) {
+			color = high_color.rgb;
+		}
+	} else if (ground == 3) {
+		// One giant web, pulled tight from wall to wall
+		vec2 out_way = (spot - pixels / 2.0) / vec2(1.0, 0.72);
+		float far = length(out_way);
+		float slice = 6.2832 / 26.0;
+		float turn = mod(atan(out_way.y, out_way.x) + 6.2832, slice) / slice;
+		float sag = 1.0 - 0.09 * 4.0 * turn * (1.0 - turn);
+		color = height > 0.62 && dots > 0.6 ? high_color.rgb : mid_color.rgb;
+		if (min(turn, 1.0 - turn) * slice * far < 0.6 || mod(far / sag, 24.0) < 1.0) {
+			color = high_color.rgb;
+		}
+	}
 	color = mix(color, beam_color.rgb, beam(beam_a, spot, dots));
 	color = mix(color, beam_color.rgb, beam(beam_b, spot, dots));
 	color = mix(color, beam_color.rgb, beam(beam_c, spot, dots));
@@ -359,14 +331,15 @@ void fragment() {
 	paint.set_shader_parameter("high_color", look.high)
 	paint.set_shader_parameter("beam_color", look.beam)
 	paint.set_shader_parameter("pixels", Vector2(pixels))
+	paint.set_shader_parameter("ground", look.ground)
 	var open := []
 	for side in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
 		open.append(1.0 if room.doors.has(side) else 0.0)
 	paint.set_shader_parameter("doors", Vector4(open[0], open[1], open[2], open[3]))
 	var wide := float(pixels.x)
-	paint.set_shader_parameter("beam_a", Vector3(random.randf_range(0.6, 0.95) * wide, random.randf_range(40.0, 60.0), 0.13))
-	paint.set_shader_parameter("beam_b", Vector3(random.randf_range(0.3, 0.55) * wide, random.randf_range(14.0, 24.0), 0.09))
-	paint.set_shader_parameter("beam_c", Vector3(random.randf_range(1.05, 1.3) * wide, random.randf_range(24.0, 44.0), 0.1))
+	paint.set_shader_parameter("beam_a", Vector3(random.randf_range(0.6, 0.95) * wide, random.randf_range(40.0, 60.0), 0.13 * look.beams))
+	paint.set_shader_parameter("beam_b", Vector3(random.randf_range(0.3, 0.55) * wide, random.randf_range(14.0, 24.0), 0.09 * look.beams))
+	paint.set_shader_parameter("beam_c", Vector3(random.randf_range(1.05, 1.3) * wide, random.randf_range(24.0, 44.0), 0.1 * look.beams))
 	var ground := Sprite2D.new()
 	ground.name = "Ground"
 	ground.texture = ImageTexture.create_from_image(big.get_image(pixels.x, pixels.y))
@@ -377,9 +350,11 @@ void fragment() {
 func paint_details(node: Node2D):
 	var random: RandomNumberGenerator = room.new_random(10)
 	var much: float = room.area()
-	for info: Array in [["pebble", 45.0], ["leaf", 70.0], ["clover", 100.0], ["tuft", 190.0]]:
-		for i in int(info[1] * much):
-			put(node, "%s%d" % [info[0], random.randi_range(0, 2)], room.spot_inside(random, 26.0), Vector2(-1.0 if random.randf() < 0.5 else 1.0, 1))
+	for kind: String in look.details:
+		# Big cracks stay further from the walls, so they don't poke through
+		var margin: float = maxf(26.0, pieces[kind + "0"][2])
+		for i in int(look.details[kind] * much):
+			put(node, "%s%d" % [kind, random.randi_range(0, 2)], room.spot_inside(random, margin), Vector2(-1.0 if random.randf() < 0.5 else 1.0, 1))
 
 func paint_boulders(node: Node2D):
 	var rocks: Array = room.boulders.duplicate()
@@ -412,6 +387,22 @@ func add_flies():
 	var random: RandomNumberGenerator = room.new_random(65)
 	for i in int(11.0 * room.area()) + 3:
 		flies.append([room.spot_inside(random, 60.0), random.randf() * 20.0])
+
+func has_shadow() -> bool:
+	# Something enormous swims under the biggest frozen rooms
+	return pieces.has("under") and room.size.x > 1200.0 and room.size.y > 780.0
+
+func paint_under(node: Node2D):
+	# It never attacks. It just wants you to know it's there
+	var time: float = room.time * 0.09 + room.room_seed % 100
+	var reach: Vector2 = room.half - Vector2(260, 230)
+	var spot := Vector2(sin(time), sin(time * 1.7 + 1.0)) * reach
+	var way := Vector2(cos(time) * reach.x, 1.7 * cos(time * 1.7 + 1.0) * reach.y)
+	var info: Array = pieces.under
+	node.draw_set_transform(spot, way.angle())
+	var fade := 0.32 + 0.12 * sin(time * 5.0)
+	node.draw_texture_rect_region(sheet, Rect2(-Vector2(info[4], info[5]) * 2.0, Vector2(info[2], info[3]) * 2.0), Rect2(info[0], info[1], info[2], info[3]), Color(1, 1, 1, fade))
+	node.draw_set_transform(Vector2.ZERO)
 
 func paint_life(node: Node2D):
 	# Somebody lives in those holes. They blink, and they watch you

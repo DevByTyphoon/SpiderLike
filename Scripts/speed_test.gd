@@ -61,6 +61,11 @@ func _input(event):
 		if not testing and run.menus.state == "play" and run.room_is_clear:
 			run.skip_to_boss = true
 		return
+	#f7 will skip a floor to go to the next this is for testing.
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F7:
+		if not testing and run.menus.state == "play" and run.room_is_clear:
+			run.skip_floor = true
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F3:
 		if testing:
 			return

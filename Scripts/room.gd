@@ -46,6 +46,7 @@ var time := 0.0
 var shadows: Node2D
 var arrows: Node2D
 var life: Node2D
+var under: Node2D     # the shadow below the ice
 var mushrooms: Array[Vector2] = []
 
 var doors := {}       # which side -> the room on the other side
@@ -77,6 +78,8 @@ func build(new_cell: Dictionary, floor_number: int, new_doors: Dictionary):
 	if art:
 		add_painter("Outside", art.paint_outside)
 	make_ground()
+	if art and art.has_shadow():
+		under = add_painter("Under", art.paint_under)
 	add_painter("Details", paint_details)
 	if cell.type == "boss":
 		add_painter("Pit", paint_pit)
@@ -96,6 +99,8 @@ func build(new_cell: Dictionary, floor_number: int, new_doors: Dictionary):
 		art.add_flies()
 		life = add_painter("Life", art.paint_life)
 		life.material = Juice.bright
+		if art.has_center:
+			add_child(light(art.look.lamp, 3.2, 0.4, Vector2(0, -half.y + 30.0)))
 	if cell.type == "shop":
 		add_painter("Shopkeeper", paint_shopkeeper)
 		add_child(light(Color("ffcf7a"), 2.4, 0.7, Vector2(0, -140)))
@@ -109,6 +114,8 @@ func _process(delta):
 		arrows.queue_redraw()
 	if life:
 		life.queue_redraw()
+	if under:
+		under.queue_redraw()
 	if cell.type == "shop":
 		$Shopkeeper.queue_redraw()
 	if cell.type == "boss":

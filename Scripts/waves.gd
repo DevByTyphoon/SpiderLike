@@ -48,7 +48,11 @@ var fights_won := 0
 var trapdoor_scene: PackedScene
 var goliath_scene: PackedScene
 var skip_to_boss := false  # F4 in the editor
+var skip_floor := false
+var cheers := ["Room Cleared!", "Squashed!", "Web Swept!", "Stylish!", "Grotesque!", "Sly!"]
+var cheersnohit := ["Not a Scratch!", "Baller!", "Like A True arachnid!", "Insane!"]
 var rooms_cleared := 0
+
 
 var curtain: ColorRect
 var hearts: HBoxContainer
@@ -178,6 +182,10 @@ func play_room():
 		var over_pit: bool = player.global_position.length() < 56.0 and player.height <= 0.0
 		if skip_to_boss:
 			return Vector2i.ZERO
+		if skip_floor:
+			skip_floor = false
+			return Vector2i.ZERO
+		
 		if not over_pit:
 			pit_ready = true
 		elif cell.type == "boss" and pit_ready:
@@ -614,6 +622,12 @@ func finish_room(cell: Dictionary, untouched: bool):
 	Juice.wipe_bullets(Vector2.ZERO, 5000.0)
 	rooms_cleared += 1
 	fights_won += 1
+	if cell.type == "fight":
+		if untouched:
+			show_banner(cheersnohit.pick_random(), "", 1.6)
+		else:
+			show_banner(cheers.pick_random(), "", 1.6)
+		
 	if cell.waves > 1:
 		Juice.finale()
 	Juice.play("kill", 0.6)
