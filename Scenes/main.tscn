@@ -1,11 +1,11 @@
 [gd_scene format=3 uid="uid://cdhcu2i58pyqc"]
 
 [ext_resource type="PackedScene" uid="uid://hvrga87r4mmu" path="res://Scenes/Player.tscn" id="1_ig7tw"]
-[ext_resource type="Script" uid="uid://bajof8fj0arp3" path="res://Scripts/waves.gd" id="2_0xm2m"]
-[ext_resource type="PackedScene" uid="uid://csepa00w3t23t" path="res://Scenes/jumping_spider.tscn" id="3_h2yge"]
-[ext_resource type="Script" uid="uid://ccks7lnjxt126" path="res://Scripts/upgrades.gd" id="4_1bvp3"]
-[ext_resource type="PackedScene" uid="uid://bxk82pbslnj7o" path="res://Scenes/spitting_spider.tscn" id="4_lquwl"]
-[ext_resource type="Script" uid="uid://bupdeh2jvk6bx" path="res://Scripts/style.gd" id="6_7mycd"]
+[ext_resource type="Script" uid="uid://bajof8fj0arp3" path="res://Scripts/Misc/waves.gd" id="2_0xm2m"]
+[ext_resource type="PackedScene" uid="uid://csepa00w3t23t" path="res://Scenes/Enemies/jumping_spider.tscn" id="3_h2yge"]
+[ext_resource type="Script" uid="uid://ccks7lnjxt126" path="res://Scripts/Items/upgrades.gd" id="4_1bvp3"]
+[ext_resource type="PackedScene" uid="uid://bxk82pbslnj7o" path="res://Scenes/Enemies/spitting_spider.tscn" id="4_lquwl"]
+[ext_resource type="Script" uid="uid://bupdeh2jvk6bx" path="res://Scripts/Player/style.gd" id="6_7mycd"]
 
 [node name="Main" type="Node" unique_id=577439004]
 

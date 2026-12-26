@@ -1,8 +1,8 @@
-[gd_scene format=3 uid="uid://c2tv4rgbvtcap"]
+[gd_scene format=3 uid="uid://c7cr8ntmg1psi"]
 
-[ext_resource type="Script" uid="uid://c4lrxafcby5qu" path="res://Scripts/elite_trapdoor.gd" id="1_trap"]
-[ext_resource type="Script" uid="uid://cwnsuvfc4ppwh" path="res://Scripts/fangs.gd" id="2_trap"]
-[ext_resource type="Script" uid="uid://bu1d5y1pmi8ht" path="res://Scripts/legs.gd" id="3_trap"]
+[ext_resource type="Script" path="res://Scripts/elite_trapdoor.gd" id="1_trap"]
+[ext_resource type="Script" path="res://Scripts/fangs.gd" id="2_trap"]
+[ext_resource type="Script" path="res://Scripts/legs.gd" id="3_trap"]
 [ext_resource type="Texture2D" uid="uid://c2tqm07s3iamr" path="res://Assets/Sprites/Enemies/Elites/Landlord Abdomen.png" id="4_trap"]
 [ext_resource type="Texture2D" uid="uid://b07c74hmn158w" path="res://Assets/Sprites/Enemies/Elites/Landlord Head.png" id="5_trap"]
 

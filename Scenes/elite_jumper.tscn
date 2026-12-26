@@ -1,8 +1,8 @@
-[gd_scene format=3 uid="uid://dppsvae2mu1s6"]
+[gd_scene format=3 uid="uid://tbdlyhjkcbm2"]
 
-[ext_resource type="Script" uid="uid://bag3ckekr6h6g" path="res://Scripts/elite_jumper.gd" id="1_u17jq"]
-[ext_resource type="Script" uid="uid://cwnsuvfc4ppwh" path="res://Scripts/fangs.gd" id="2_tkq8x"]
-[ext_resource type="Script" uid="uid://bu1d5y1pmi8ht" path="res://Scripts/legs.gd" id="3_1jwog"]
+[ext_resource type="Script" path="res://Scripts/elite_jumper.gd" id="1_u17jq"]
+[ext_resource type="Script" path="res://Scripts/fangs.gd" id="2_tkq8x"]
+[ext_resource type="Script" path="res://Scripts/legs.gd" id="3_1jwog"]
 [ext_resource type="Texture2D" uid="uid://ckdsnv75opx7f" path="res://Assets/Sprites/Enemies/Elites/Regius Abdomen.png" id="4_nmkmu"]
 [ext_resource type="Texture2D" uid="uid://dwf6jnhbku18l" path="res://Assets/Sprites/Enemies/Elites/Regius Head.png" id="5_828v3"]
 

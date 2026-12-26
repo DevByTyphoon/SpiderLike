@@ -1,0 +1,57 @@
+[gd_scene format=3 uid="uid://csepa00w3t23t"]
+
+[ext_resource type="Script" uid="uid://cft7iwtxrp8t3" path="res://Scripts/Enemies/jumping_spider.gd" id="1_u17jq"]
+[ext_resource type="Script" uid="uid://cwnsuvfc4ppwh" path="res://Scripts/Body/fangs.gd" id="2_tkq8x"]
+[ext_resource type="Script" uid="uid://bu1d5y1pmi8ht" path="res://Scripts/Body/legs.gd" id="3_1jwog"]
+[ext_resource type="Texture2D" uid="uid://bxir7uquwgcih" path="res://Assets/Sprites/Enemies/Jumping Spider/Jumping Spider Abdomen.png" id="4_nmkmu"]
+[ext_resource type="Texture2D" uid="uid://cgvip2jkv5rd" path="res://Assets/Sprites/Enemies/Jumping Spider/Jumping Spider Head.png" id="5_828v3"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1jwog"]
+size = Vector2(14, 13)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_tkq8x"]
+size = Vector2(14.5, 21.5)
+
+[node name="JumpingSpider" type="CharacterBody2D" unique_id=1553354424]
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("1_u17jq")
+creep_speed = 170.0
+crouch_time = 0.4
+rest_time = 0.45
+max_leapers = 3
+
+[node name="Body" type="Node2D" parent="." unique_id=136447555]
+
+[node name="Fangs" type="Node2D" parent="Body" unique_id=1641218524]
+script = ExtResource("2_tkq8x")
+
+[node name="Look" type="Node2D" parent="Body" unique_id=244710867]
+scale = Vector2(1.5, 1.5)
+
+[node name="Legs" type="Node2D" parent="Body" unique_id=1704054984]
+script = ExtResource("3_1jwog")
+style = "Jumper"
+leg_color = Color(0.41960785, 0.33333334, 0.3764706, 1)
+outline_color = Color(0.101960786, 0.078431375, 0.08627451, 1)
+leg_size = 0.75
+hip_width = 14.0
+hairs = 0
+
+[node name="Abdomen" type="Sprite2D" parent="Body/Look" unique_id=1129537023]
+texture = ExtResource("4_nmkmu")
+
+[node name="Head" type="Sprite2D" parent="Body/Look" unique_id=811602781]
+texture = ExtResource("5_828v3")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=548608573]
+position = Vector2(7, 0)
+shape = SubResource("RectangleShape2D_1jwog")
+
+[node name="HitArea" type="Area2D" parent="." unique_id=35666746]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitArea" unique_id=1656282408]
+position = Vector2(25, 0)
+shape = SubResource("RectangleShape2D_tkq8x")

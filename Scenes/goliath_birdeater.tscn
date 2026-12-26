@@ -1,8 +1,8 @@
-[gd_scene format=3 uid="uid://ci7s15374f68v"]
+[gd_scene format=3 uid="uid://c61ewxosa3oe2"]
 
-[ext_resource type="Script" uid="uid://nyo7d05266d7" path="res://Scripts/goliath_birdeater.gd" id="1_gol"]
-[ext_resource type="Script" uid="uid://cwnsuvfc4ppwh" path="res://Scripts/fangs.gd" id="2_gol"]
-[ext_resource type="Script" uid="uid://bu1d5y1pmi8ht" path="res://Scripts/legs.gd" id="3_gol"]
+[ext_resource type="Script" path="res://Scripts/goliath_birdeater.gd" id="1_gol"]
+[ext_resource type="Script" path="res://Scripts/fangs.gd" id="2_gol"]
+[ext_resource type="Script" path="res://Scripts/legs.gd" id="3_gol"]
 [ext_resource type="Texture2D" uid="uid://re2pnu7r1vq8" path="res://Assets/Sprites/Enemies/Goliath Birdeater/Goliath Birdeater Abdomen.png" id="4_gol"]
 [ext_resource type="Texture2D" uid="uid://cxysw6i7pu1iy" path="res://Assets/Sprites/Enemies/Goliath Birdeater/Goliath Birdeater Head.png" id="5_gol"]
 

@@ -1,0 +1,58 @@
+[gd_scene format=3 uid="uid://ci7s15374f68v"]
+
+[ext_resource type="Script" uid="uid://nyo7d05266d7" path="res://Scripts/Misc/goliath_birdeater.gd" id="1_gol"]
+[ext_resource type="Script" uid="uid://cwnsuvfc4ppwh" path="res://Scripts/Body/fangs.gd" id="2_gol"]
+[ext_resource type="Script" uid="uid://bu1d5y1pmi8ht" path="res://Scripts/Body/legs.gd" id="3_gol"]
+[ext_resource type="Texture2D" uid="uid://re2pnu7r1vq8" path="res://Assets/Sprites/Enemies/Goliath Birdeater/Goliath Birdeater Abdomen.png" id="4_gol"]
+[ext_resource type="Texture2D" uid="uid://cxysw6i7pu1iy" path="res://Assets/Sprites/Enemies/Goliath Birdeater/Goliath Birdeater Head.png" id="5_gol"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_a"]
+size = Vector2(118, 41)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_b"]
+size = Vector2(44.125, 34.75)
+
+[node name="GoliathBirdeater" type="CharacterBody2D" unique_id=1047179977]
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("1_gol")
+
+[node name="Body" type="Node2D" parent="." unique_id=121941332]
+
+[node name="Fangs" type="Node2D" parent="Body" unique_id=1489171544]
+script = ExtResource("2_gol")
+
+[node name="Look" type="Node2D" parent="Body" unique_id=71954101]
+scale = Vector2(2, 2)
+
+[node name="Abdomen" type="Sprite2D" parent="Body/Look" unique_id=2143661289]
+texture = ExtResource("4_gol")
+offset = Vector2(-16, 0)
+
+[node name="Head" type="Sprite2D" parent="Body/Look" unique_id=975746421]
+texture = ExtResource("5_gol")
+offset = Vector2(10, 0)
+
+[node name="Legs" type="Node2D" parent="Body" unique_id=1222779617]
+script = ExtResource("3_gol")
+style = "Goliath"
+step_time = 0.2
+leg_color = Color(0.325, 0.204, 0.133, 1)
+outline_color = Color(0.11, 0.07, 0.06, 1)
+leg_size = 1.9
+thickness = 12.0
+step_distance = 40.0
+hip_width = 9.0
+hairs = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1331035584]
+position = Vector2(-13, -0.5)
+shape = SubResource("RectangleShape2D_a")
+
+[node name="HitArea" type="Area2D" parent="." unique_id=251552100]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitArea" unique_id=874260777]
+position = Vector2(67.0625, 0)
+shape = SubResource("RectangleShape2D_b")

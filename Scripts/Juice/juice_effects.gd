@@ -1,0 +1,344 @@
+extends "res://Scripts/Juice/juice_bullets.gd"
+# Sparks, rings, blood, corpses, and marks on the floor.
+# It is one part of juice.gd. The parts stack up, and this one can use everything in the parts before it.
+
+# --- PARTICLES ---
+
+func burst(spot: Vector2, direction: Vector2, amount: int, color: Color, spread := 35.0, power := 1.0):
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	var shades := Gradient.new()
+	shades.set_color(0, color.darkened(0.3))
+	shades.set_color(1, color.lightened(0.3))
+
+	var p := CPUParticles2D.new()
+	p.position = spot
+	p.direction = direction
+	p.spread = spread
+	p.amount = maxi(amount, 1)
+	p.color_initial_ramp = shades
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.lifetime = 0.55
+	p.lifetime_randomness = 0.4
+	p.gravity = Vector2.ZERO
+	p.initial_velocity_min = 120.0 * power
+	p.initial_velocity_max = 620.0 * power
+	p.damping_min = 700.0 * power
+	p.damping_max = 1100.0 * power
+	p.scale_amount_min = 3.0
+	p.scale_amount_max = 9.0
+	p.scale_amount_curve = shrink
+	p.finished.connect(p.queue_free)
+	scene.add_child(p)
+
+	# Colorful bursts are blood, and gray ones are only dust
+	if color.s < 0.25:
+		return
+	if amount >= 6:
+		spark(spot, direction, clampf(power, 0.6, 1.6))
+		splat(spot, direction, color, clampf(amount / 14.0, 0.4, 2.0))
+	if amount >= 20:
+		throw_legs(spot, color)
+
+func spark(spot: Vector2, direction: Vector2, size: float):
+	for i in 4:
+		var angle := direction.angle() + PI / 4.0 + PI / 2.0 * i + randf_range(-0.3, 0.3)
+		var out := Vector2.RIGHT.rotated(angle)
+		var line := Line2D.new()
+		line.add_point(out * 8.0)
+		line.add_point(out * randf_range(34.0, 58.0) * size)
+		line.width = 6.0
+		line.default_color = Color.WHITE
+		line.material = bright
+		line.position = spot
+		line.z_index = 3
+		line.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		get_tree().current_scene.add_child(line)
+		var tween := line.create_tween().set_parallel()
+		tween.tween_property(line, "position", spot + out * 26.0 * size, 0.12)
+		tween.tween_property(line, "width", 0.0, 0.12)
+		tween.chain().tween_callback(line.queue_free)
+
+func ring(spot: Vector2, radius: float, color: Color):
+	var line := Line2D.new()
+	for i in 32:
+		line.add_point(Vector2.RIGHT.rotated(TAU * i / 32.0) * radius)
+	line.closed = true
+	line.width = 12.0
+	line.default_color = color
+	line.material = bright
+	line.position = spot
+	line.scale = Vector2(0.3, 0.3)
+	line.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	get_tree().current_scene.add_child(line)
+	var tween := line.create_tween().set_parallel()
+	tween.tween_property(line, "scale", Vector2.ONE, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tween.tween_property(line, "width", 0.0, 0.25)
+	tween.chain().tween_callback(line.queue_free)
+
+func ghost(source: Node2D, color := Color.WHITE):
+	var g := source.duplicate() as Node2D
+	g.transform = source.global_transform
+	g.modulate = Color(color, 0.5)
+	get_tree().current_scene.add_child(g)
+	var fade := g.create_tween()
+	fade.tween_property(g, "modulate:a", 0.0, 0.25)
+	fade.tween_callback(g.queue_free)
+
+# --- THINGS LEFT ON THE FLOOR ---
+
+func get_room() -> Node:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return null
+	var ground := scene.get_node_or_null("Floor")
+	if ground == null or ground.get_child_count() == 0:
+		return null
+	return ground.get_child(-1)
+
+func get_holder() -> Node:
+	var room := get_room()
+	if room != null:
+		return room.get_node_or_null("Decals")
+
+	# Test scenes have no rooms, so give them a plain floor to draw on
+	var scene := get_tree().current_scene
+	if scene == null or scene.has_node("Floor"):
+		return null
+	var holder := scene.get_node_or_null("TestFloor")
+	if holder == null:
+		holder = Node2D.new()
+		holder.name = "TestFloor"
+		holder.z_index = -1
+		scene.add_child(holder)
+	return holder
+
+func add_decal(decal: Node2D) -> bool:
+	var holder := get_holder()
+	if holder == null:
+		decal.free()
+		return false
+	holder.add_child(decal)
+	decals.append(decal)
+	while decals.size() > MAX_DECALS:
+		var oldest = decals.pop_front()
+		if is_instance_valid(oldest):
+			oldest.queue_free()
+	return true
+
+func splat(spot: Vector2, direction: Vector2, color: Color, size: float):
+	add_blob(spot, 13.0 * size, color)
+	for i in 2 + int(size * 2.0):
+		var way := direction.rotated(randf_range(-0.9, 0.9))
+		add_blob(spot + way * randf_range(18.0, 60.0) * size, randf_range(3.0, 7.0) * size, color)
+
+func add_blob(spot: Vector2, radius: float, color: Color):
+	var points := PackedVector2Array()
+	for i in 10:
+		points.append(Vector2.RIGHT.rotated(TAU * i / 10.0) * radius * randf_range(0.65, 1.25))
+	var blob := Polygon2D.new()
+	blob.polygon = points
+	blob.color = Color(color.darkened(0.5), 0.75)
+	blob.position = spot
+	add_decal(blob)
+
+func throw_legs(spot: Vector2, color: Color):
+	for i in 2:
+		var leg := Line2D.new()
+		leg.add_point(Vector2(-14, 0))
+		leg.add_point(Vector2(0, -7))
+		leg.add_point(Vector2(16, 3))
+		leg.width = 4.0
+		leg.default_color = color.darkened(0.65)
+		leg.position = spot
+		leg.rotation = randf() * TAU
+		leg.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		if not add_decal(leg):
+			return
+		var landing := spot + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(40.0, 130.0)
+		var tween := leg.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tween.tween_property(leg, "position", landing, 0.45)
+		tween.tween_property(leg, "rotation", leg.rotation + randf_range(-9.0, 9.0), 0.45)
+
+func corpse(body: Node2D, push: Vector2, leg_color: Color, dark: Color, big := 1.4):
+	# Spiders curl up when they die, so the legs fold in under the body
+	var remains := Node2D.new()
+	remains.position = body.global_position
+	remains.rotation = body.global_rotation
+	remains.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+	var curled := Node2D.new()
+	curled.scale = Vector2.ONE * big / 1.4
+	curled.draw.connect(paint_curled.bind(curled, leg_color.darkened(0.35), dark, randi()))
+	remains.add_child(curled)
+
+	var look := body.get_node("Look").duplicate(0) as Node2D
+	look.material = null
+	look.position = Vector2.ZERO
+	look.rotation = 0.0
+	look.scale = Vector2.ONE * big
+	look.modulate = Color(0.5, 0.45, 0.5)
+	for part in look.get_children():
+		part.use_parent_material = false
+		part.position = Vector2.ZERO
+		part.rotation = 0.0
+		part.scale = Vector2.ONE
+	remains.add_child(look)
+
+	if not add_decal(remains):
+		return
+	corpses.append(remains)
+	while corpses.size() > 40:
+		var oldest = corpses.pop_front()
+		if is_instance_valid(oldest):
+			oldest.queue_free()
+
+	# Flips onto its back, and the legs kick a few times before they fold in
+	var flip := look.create_tween()
+	flip.tween_property(look, "scale:y", -big, 0.22).set_trans(Tween.TRANS_SINE)
+	curled.scale *= 1.7
+	var fold := curled.create_tween()
+	for i in 4:
+		fold.tween_property(curled, "rotation", 0.22 if i % 2 == 0 else -0.22, 0.06)
+	fold.parallel().tween_property(curled, "scale", Vector2.ONE * big / 1.4, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	fold.tween_property(curled, "rotation", 0.0, 0.1)
+
+	var landing := remains.position + push.limit_length(700.0) * 0.16
+	var room = get_room()
+	if room != null and "half" in room:
+		var limit: Vector2 = room.half - Vector2(40, 40)
+		landing = landing.clamp(-limit, limit)
+	var tween := remains.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tween.tween_property(remains, "position", landing, 0.5)
+	tween.tween_property(remains, "rotation", remains.rotation + randf_range(-3.5, 3.5), 0.5)
+
+func paint_curled(node: Node2D, color: Color, dark: Color, legs_seed: int):
+	var random := RandomNumberGenerator.new()
+	random.seed = legs_seed
+	var hips := [16.0, 9.0, 2.0, -5.0]
+	var lean := [7.0, 2.0, -3.0, -8.0]
+	for side: float in [-1.0, 1.0]:
+		for i in 4:
+			var hip := Vector2(hips[i], 9.0 * side)
+			var knee := Vector2(hips[i] + lean[i], random.randf_range(21.0, 27.0) * side)
+			var tip := Vector2(hips[i] + lean[i] * 2.2, random.randf_range(11.0, 16.0) * side)
+			var points := PackedVector2Array([hip, knee, tip])
+			node.draw_polyline(points, dark, 8.0)
+			node.draw_polyline(points, color, 4.0)
+
+func drip(spot: Vector2, color: Color):
+	# A little trail from anything that is badly hurt. It fades by itself
+	var holder := get_holder()
+	if holder == null:
+		return
+	var points := PackedVector2Array()
+	var radius := randf_range(2.5, 5.0)
+	for i in 7:
+		points.append(Vector2.RIGHT.rotated(TAU * i / 7.0) * radius * randf_range(0.7, 1.2))
+	var drop := Polygon2D.new()
+	drop.polygon = points
+	drop.color = Color(color.darkened(0.4), 0.8)
+	drop.position = spot + Vector2(randf_range(-8, 8), randf_range(-8, 8))
+	holder.add_child(drop)
+	var tween := drop.create_tween()
+	tween.tween_interval(2.5)
+	tween.tween_property(drop, "modulate:a", 0.0, 1.0)
+	tween.tween_callback(drop.queue_free)
+
+func land(spot: Vector2):
+	ring(spot, 48.0, Color(0.75, 0.75, 0.75, 0.5))
+	burst(spot, Vector2.UP, 10, Color.LIGHT_GRAY, 180.0, 0.5)
+
+func landing_mark(spot: Vector2, radius: float, seconds: float) -> Node2D:
+	# A red circle that fills up. Be somewhere else when it's full
+	var holder := get_holder()
+	if holder == null:
+		return null
+	var red := Color("ff4030")
+	var mark := Node2D.new()
+	mark.position = spot
+	mark.material = bright
+	mark.draw.connect(func():
+		mark.draw_circle(Vector2.ZERO, radius, Color(red, 0.14))
+		mark.draw_arc(Vector2.ZERO, radius, 0.0, TAU, 32, Color(red, 0.8), 4.0))
+	var inside := Node2D.new()
+	inside.material = bright
+	inside.scale = Vector2(0.05, 0.05)
+	inside.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	inside.draw.connect(func(): inside.draw_circle(Vector2.ZERO, radius, Color(red, 0.3)))
+	mark.add_child(inside)
+	holder.add_child(mark)
+	var tween := mark.create_tween()
+	tween.tween_property(inside, "scale", Vector2.ONE, seconds)
+	tween.tween_interval(0.1)
+	tween.tween_callback(mark.queue_free)
+	return mark
+
+func ember(spot: Vector2, color: Color):
+	var bit := Polygon2D.new()
+	bit.polygon = PackedVector2Array([Vector2(-3, -3), Vector2(3, -3), Vector2(3, 3), Vector2(-3, 3)])
+	bit.color = color.lightened(randf_range(0.0, 0.4))
+	bit.material = bright
+	bit.z_index = 3
+	bit.position = spot + Vector2(randf_range(-34, 34), randf_range(-26, 26))
+	bit.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	get_tree().current_scene.add_child(bit)
+	var tween := bit.create_tween().set_parallel()
+	tween.tween_property(bit, "position", bit.position + Vector2(randf_range(-14, 14), -60), 0.6)
+	tween.tween_property(bit, "scale", Vector2.ZERO, 0.6)
+	tween.chain().tween_callback(bit.queue_free)
+
+func crack(spot: Vector2, radius: float):
+	# Broken ground that stays where you slammed
+	var broken := Node2D.new()
+	broken.position = spot
+	var lines := []
+	for i in 9:
+		var way := TAU * i / 9.0 + randf_range(-0.25, 0.25)
+		var points := PackedVector2Array([Vector2.RIGHT.rotated(way) * 12.0])
+		for j in 4:
+			way += randf_range(-0.4, 0.4)
+			points.append(points[-1] + Vector2.RIGHT.rotated(way) * radius * randf_range(0.12, 0.22))
+		lines.append(points)
+	broken.draw.connect(func():
+		broken.draw_circle(Vector2.ZERO, 26.0, Color(0, 0, 0, 0.35))
+		for points in lines:
+			broken.draw_polyline(points, Color(0, 0, 0, 0.45), 4.0))
+	add_decal(broken)
+
+func streaks(spot: Vector2, way: Vector2, far: float, color: Color):
+	# Speed lines along the path of a lunge
+	for i in 9:
+		var line := Line2D.new()
+		var start := spot + way.orthogonal() * randf_range(-42.0, 42.0) + way * randf_range(-30.0, far * 0.5)
+		line.add_point(Vector2.ZERO)
+		line.add_point(way * randf_range(60.0, 150.0))
+		line.width = randf_range(2.0, 5.0)
+		line.default_color = Color(color.lightened(0.4), 0.8)
+		line.material = bright
+		line.position = start
+		line.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		get_tree().current_scene.add_child(line)
+		var tween := line.create_tween().set_parallel()
+		tween.tween_property(line, "position", start + way * far * 0.5, 0.25).set_ease(Tween.EASE_OUT)
+		tween.tween_property(line, "width", 0.0, 0.25)
+		tween.chain().tween_callback(line.queue_free)
+
+func gather(spot: Vector2, color: Color):
+	# A streak of light pulled in toward a charging spider
+	var out := Vector2.RIGHT.rotated(randf() * TAU)
+	var line := Line2D.new()
+	line.add_point(Vector2.ZERO)
+	line.add_point(out * 16.0)
+	line.width = 3.0
+	line.default_color = color
+	line.material = bright
+	line.position = spot + out * randf_range(70.0, 100.0)
+	line.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	get_tree().current_scene.add_child(line)
+	var tween := line.create_tween().set_parallel().set_ease(Tween.EASE_IN)
+	tween.tween_property(line, "position", spot + out * 22.0, 0.2).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(line, "width", 0.0, 0.2)
+	tween.chain().tween_callback(line.queue_free)

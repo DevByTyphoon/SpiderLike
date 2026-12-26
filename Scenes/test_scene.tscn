@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://8n2335qqixad"]
 
-[ext_resource type="PackedScene" uid="uid://c2tv4rgbvtcap" path="res://Scenes/elite_trapdoor.tscn" id="2_r5l72"]
+[ext_resource type="PackedScene" uid="uid://c2tv4rgbvtcap" path="res://Scenes/MiniBosses/elite_trapdoor.tscn" id="2_r5l72"]
 [ext_resource type="PackedScene" uid="uid://hvrga87r4mmu" path="res://Scenes/Player.tscn" id="2_sasra"]
 
 [node name="Test Scene" type="Node" unique_id=572178593]

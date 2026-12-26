@@ -1,8 +1,8 @@
-[gd_scene format=3 uid="uid://b7vc0y6oacafg"]
+[gd_scene format=3 uid="uid://b487b65djhhud"]
 
-[ext_resource type="Script" uid="uid://vql57q2kk233" path="res://Scripts/elite_spitter.gd" id="1_502l0"]
-[ext_resource type="Script" uid="uid://cwnsuvfc4ppwh" path="res://Scripts/fangs.gd" id="2_ysgm4"]
-[ext_resource type="Script" uid="uid://d2c80lgem82ew" path="res://Scripts/legs_spindly.gd" id="3_502l0"]
+[ext_resource type="Script" path="res://Scripts/elite_spitter.gd" id="1_502l0"]
+[ext_resource type="Script" path="res://Scripts/fangs.gd" id="2_ysgm4"]
+[ext_resource type="Script" path="res://Scripts/legs_spindly.gd" id="3_502l0"]
 [ext_resource type="Texture2D" uid="uid://cfebarp3agpqg" path="res://Assets/Sprites/Enemies/Elites/Rattlejaw Abdomen.png" id="4_502l0"]
 [ext_resource type="Texture2D" uid="uid://dxj02s8o7pccv" path="res://Assets/Sprites/Enemies/Elites/Rattlejaw Head.png" id="5_ysgm4"]
 
