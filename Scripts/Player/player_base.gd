@@ -146,7 +146,15 @@ func shockwave(spot: Vector2, radius: float, damage: int):
 
 func get_charge() -> float:
 	return clampf((held_time - tap_time) / charge_need, 0.0, 1.0)
-
+func smash_rocks():
+	var room = Juice.get_room()
+	if room == null:
+		return
+	for rock in room.boulders.duplicate():
+		if global_position.distance_to(rock[0]) < rock[1] + 30.0:
+			room.smash_boulder(rock)
+			Juice.fire_ring(rock[0], int(rock[1] / 3.0), 500.0, 4, 0.0, 0.0, 1.0)
+			get_tree().call_group("style", "on_move", "shrapnel")
 func hit_around(radius: float, damage: int, stun: float, name_of_move: String):
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if enemy.dead or enemy in sweep_hit:

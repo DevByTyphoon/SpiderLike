@@ -128,6 +128,8 @@ func land_slam():
 	Juice.ring(global_position, slam_radius * 0.6, rank_color)
 	Juice.burst(global_position, Vector2.UP, 40, Color.LIGHT_GRAY, 180.0, 1.5)
 	hit_around(slam_radius, bite_damage + 2 + extra(), 1.2, "slam")
+	hit_around(slam_radius, bite_damage + 2 + extra(), 1.2, "slam")
+	smash_rocks()
 	if quake:
 		get_tree().create_timer(0.18).timeout.connect(func(): shockwave(global_position, slam_radius * 1.5, 1 + extra()))
 	if raining:
