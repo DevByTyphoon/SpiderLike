@@ -102,6 +102,7 @@ const KINDS := {
 	"spitter": ["res://Scenes/Enemies/spitting_spider.tscn", "Spitting Spider", "Spin or Counter to knock its glue back"],
 	"wheel": ["res://Scenes/Enemies/wheel_spider.tscn", "Wheel Spider", "Hit it hard while it rolls to go bowling"],
 	"cellar": ["res://Scenes/Enemies/cellar_spider.tscn", "Cellar Spider", "Get to it before it finishes shaking"],
+	"bell": ["res://Scenes/Enemies/diving_bell_spider.tscn", "Diving Bell Spider", "Pop its bubble before it can be hurt"],
 }
 
 # Which enemies live on each floor, and how common they are.
@@ -109,7 +110,7 @@ const KINDS := {
 const ROSTERS := {
 	"Mossy Den": {"jumper": 10.0, "swarm": 2.0, "spitter": 3.5},
 	"Old Burrow": {"jumper": 6.0, "trapdoor": 4.0, "wheel": 4.5, "cellar": 3.0, "spitter": 2.0, "swarm": 0.8},
-	"Cold Hollow": {"jumper": 9.0, "trapdoor": 3.0, "spitter": 4.5, "swarm": 1.2, "wheel": 1.5, "cellar": 1.5},
+	"Cold Hollow": {"bell": 6.0, "jumper": 7.0, "trapdoor": 2.0, "spitter": 3.0, "swarm": 1.0, "wheel": 2.0, "cellar": 1.0},
 	"The Nest": {"jumper": 8.0, "trapdoor": 3.5, "spitter": 5.0, "swarm": 2.0, "wheel": 1.5, "cellar": 1.5},
 }
 
@@ -118,7 +119,7 @@ var new_this_wave := false
 var coming := {}   # how many of each are still climbing out
 
 # No more than this many at once
-const MOST := {"trapdoor": 4, "wheel": 3, "cellar": 2}
+const MOST := {"trapdoor": 4, "wheel": 3, "cellar": 2, "bell": 3}
 
 func pick_kind() -> String:
 	var roster: Dictionary = ROSTERS[room.theme.name]

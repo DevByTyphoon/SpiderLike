@@ -93,6 +93,7 @@ var bonus_damage := 0
 var rush := 1.0
 var rush_damage := 0
 var ground_slow := 1.0
+var slippery := false
 var body_size := 1.0
 var web_damage := 1
 var two_way := false

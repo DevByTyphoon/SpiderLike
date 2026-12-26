@@ -73,6 +73,8 @@ func _physics_process(delta):
 			rate = friction
 		elif input.dot(velocity) < 0:
 			rate = turn_accel
+		if slippery:
+			rate *= 0.12
 		velocity = velocity.move_toward(input * top_speed, rate * delta)
 	move_and_slide()
 	update_steps(delta)

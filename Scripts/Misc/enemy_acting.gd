@@ -1,4 +1,4 @@
-extends "res://Scripts/Acting/acting_bosses.gd"
+extends "res://Scripts/Acting/acting_hollow.gd"
 # How every enemy acts. Like acting.gd for the wolf spider, this only changes how they
 # LOOK. It never changes when they attack, how fast they are, or what hits you.
 #
@@ -13,6 +13,7 @@ extends "res://Scripts/Acting/acting_bosses.gd"
 #   acting_den.gd        Poses for the jumper, the spitter, and the trapdoor.
 #   acting_burrow.gd     Poses for the wheel spider, the cellar spider, and Hollowfang.
 #   acting_bosses.gd     Poses for the mini bosses, and the lynx boss.
+#   acting_hollow.gd     Poses for the Cold Hollow spiders.
 
 func _init(spider, new_kind: String):
 	me = spider
@@ -61,6 +62,8 @@ func update(delta: float):
 			wheel()
 		"cellar":
 			cellar()
+		"bell":
+			bell()
 		"goliath":
 			goliath()
 		"lynx":

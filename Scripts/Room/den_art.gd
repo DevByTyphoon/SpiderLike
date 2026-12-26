@@ -46,6 +46,7 @@ const LOOKS := {
 
 var room
 var sheet: Texture2D
+var ice_sheet: Texture2D
 var look: Dictionary
 var pieces: Dictionary
 var has_center := false   # the big thing in the middle of the top wall
@@ -368,6 +369,35 @@ func paint_boulders(node: Node2D):
 func paint_sticky(node: Node2D):
 	for patch: Array in room.sticky:
 		put(node, "web%d" % nearest(WEBS, patch[1] / 2.0), patch[0])
+
+# How big each puddle is, and where it is in the picture: [rim spot, top spot, picture size]
+const ICE_FILE := "res://Assets/Sprites/Rooms/Ice Puddles.png"
+const ICE := {
+	65: [Vector2(0, 816), Vector2(144, 816), 142], 70: [Vector2(502, 642), Vector2(656, 642), 152],
+	75: [Vector2(174, 642), Vector2(338, 642), 162], 80: [Vector2(756, 448), Vector2(0, 642), 172],
+	85: [Vector2(388, 448), Vector2(572, 448), 182], 90: [Vector2(0, 448), Vector2(194, 448), 192],
+	95: [Vector2(428, 234), Vector2(632, 234), 202], 100: [Vector2(0, 234), Vector2(214, 234), 212],
+	105: [Vector2(468, 0), Vector2(692, 0), 222], 110: [Vector2(0, 0), Vector2(234, 0), 232],
+}
+
+func has_ice() -> bool:
+	return ResourceLoader.exists(ICE_FILE)
+
+func paint_ice(node: Node2D):
+	# Every rim goes down before any of the tops, so puddles that touch melt into one
+	# It has to be kept in a variable up here, or Godot throws the picture away and draws white squares
+	if ice_sheet == null:
+		ice_sheet = load(ICE_FILE)
+	var inside := Rect2(-room.half, room.size)
+	for layer in 2:
+		for patch: Array in room.ice:
+			var info: Array = ICE[nearest(ICE.keys(), patch[1] / 2.0)]
+			var wide: float = info[2] * 2.0
+			var corner: Vector2 = (patch[0] / 2.0).round() * 2.0 - Vector2(wide, wide) / 2.0
+			# Cut off anything that would poke through a wall
+			var shown := Rect2(corner, Vector2(wide, wide)).intersection(inside)
+			if shown.has_area():
+				node.draw_texture_rect_region(ice_sheet, shown, Rect2(info[layer] + (shown.position - corner) / 2.0, shown.size / 2.0))
 
 func nearest(sizes: Array, wanted: float) -> int:
 	var best: int = sizes[0]

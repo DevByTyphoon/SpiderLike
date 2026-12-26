@@ -56,6 +56,15 @@ func place_sticky_webs():
 		if is_clear(spot, 60.0):
 			sticky.append([spot, random.randf_range(70.0, 115.0)])
 
+func place_ice():
+	var random := new_random(100)
+	if theme.name != "Cold Hollow" or cell.type != "fight":
+		return
+	for i in 3 + int(area() * 3.0):
+		var spot := spot_inside(random, 150.0)
+		if is_clear(spot, 60.0):
+			ice.append([spot, random.randf_range(130.0, 220.0)])
+
 func make_cocoons():
 	# Break them open for webs. Broken ones stay broken when you come back
 	var random := new_random(90)

@@ -19,6 +19,7 @@ const POWERS := [
 ]
 const MOVES := {
 	"shrapnel": ["You ROCK!", 15.0],
+	"pop": ["POP QUIZ", 5],
 	"bite": ["Bite", 9.0],
 	"snap": ["Snap", 11.0],
 	"crunch": ["CRUNCH", 24.0],

@@ -113,6 +113,13 @@ func paint_boulders(node: Node2D):
 		node.draw_circle(spot - Vector2(0.15, 0.22) * radius, radius * 0.55, wall.lightened(0.13))
 		node.draw_circle(spot - Vector2(0.25, 0.36) * radius, radius * 0.24, wall.lightened(0.24))
 
+func paint_ice(node: Node2D):
+	if art and art.has_ice():
+		art.paint_ice(node)
+		return
+	for patch in ice:
+		node.draw_circle(patch[0], patch[1], Color(0.65, 0.88, 1.0, 0.35))
+
 func paint_sticky(node: Node2D):
 	if art:
 		art.paint_sticky(node)

@@ -55,6 +55,7 @@ var is_open := false
 var boulders := []    # [spot, radius]
 var rock_bodies := [] # the solid part of each one, in the same order
 var sticky := []      # [spot, radius]
+var ice := []         # [spot, radius]
 var player
 
 # --- HELPERS ---

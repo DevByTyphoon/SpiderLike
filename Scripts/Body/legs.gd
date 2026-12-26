@@ -4,7 +4,7 @@ const LegArt := preload("res://Scripts/Body/leg_art.gd")
 
 # Untick this to go back to the simple legs. The settings below it are for those
 @export var new_legs := true
-@export_enum("Wolf", "Jumper", "Spitter", "Trapdoor", "Goliath", "Regius", "Landlord", "Hive", "Wheel", "Lynx") var style: String = "Wolf"
+@export_enum("Wolf", "Jumper", "Spitter", "Trapdoor", "Goliath", "Regius", "Landlord", "Hive", "Wheel", "Lynx", "Bell") var style: String = "Wolf"
 
 @export var step_time := 0.13
 @export var leg_color := Color("8a5418")
