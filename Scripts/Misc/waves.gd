@@ -12,7 +12,6 @@ extends "res://Scripts/Run/run_rooms.gd"
 func _ready():
 	add_to_group("run")
 	trapdoor_scene = load("res://Scenes/Enemies/trapdoor_spider.tscn")
-	goliath_scene = load("res://Scenes/Bosses/goliath_birdeater.tscn")
 	await get_tree().process_frame
 	player = get_tree().get_first_node_in_group("player")
 	player.add_child(Room.light(Color("ffe8c8"), 5.0, 0.55))
@@ -44,8 +43,9 @@ func _process(delta):
 
 func run_game():
 	while is_inside_tree():
+		var skipping := skip_to_boss
 		if skip_to_boss:
-			floor_number = 1
+			floor_number = boss_floor - 1
 		floor_number += 1
 		plan = FloorPlan.new(floor_number)
 		if items.has("map"):
@@ -61,7 +61,7 @@ func run_game():
 					came = -plan.neighbors(here).keys()[0]
 		while true:
 			enter_room(came)
-			if just_arrived and floor_number == 1 and not Juice.skip_title:
+			if just_arrived and floor_number == 1 and not Juice.skip_title and not skipping:
 				await wait_on_title()
 			else:
 				# Try Again skips the title, so it needs its own start sound
@@ -97,8 +97,8 @@ func play_room():
 	if not cell.cleared:
 		var hits_before: int = player.hits_taken
 		await pause(0.3)
-		if cell.boss == "hollowfang":
-			await boss_fight()
+		if BOSSES.has(cell.boss):
+			await boss_fight(cell.boss)
 		elif cell.boss != "":
 			if met.is_empty():
 				# Straight here from the start. Meet some regular spiders first

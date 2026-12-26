@@ -59,6 +59,13 @@ func _input(event):
 	# F4 takes you straight to Hollowfang. Press it in any cleared room
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F4:
 		if not testing and run.menus.state == "play" and run.room_is_clear:
+			run.boss_floor = 2
+			run.skip_to_boss = true
+		return
+	# F9 takes you to the boss of the Mossy Den the same way
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F9:
+		if not testing and run.menus.state == "play" and run.room_is_clear:
+			run.boss_floor = 1
 			run.skip_to_boss = true
 		return
 	#f7 will skip a floor to go to the next this is for testing.

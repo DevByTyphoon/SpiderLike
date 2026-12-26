@@ -10,6 +10,7 @@ var life := 1.6
 var leaves_puddle := true
 var victim: Node2D
 var friendly := false
+var damage := 3          # what it does to an enemy once you knock it back
 
 func _ready():
 	material = Juice.bright
@@ -79,7 +80,9 @@ func hit_enemies():
 		if not is_instance_valid(enemy) or enemy.dead or enemy.buried:
 			continue
 		if enemy.global_position.distance_to(global_position) < 28.0 + enemy.girth:
-			enemy.take_damage(3, direction * 700.0, 0.4)
+			enemy.take_damage(damage, direction * 700.0, 0.4)
+			if enemy.has_method("on_own_venom"):
+				enemy.on_own_venom()
 			get_tree().call_group("style", "on_move", "reflect")
 			splat()
 			return

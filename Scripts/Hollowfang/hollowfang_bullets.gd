@@ -49,6 +49,47 @@ func cast(to_player: Vector2, delta: float):
 	if shot_count % 3 == 0 or pattern in ["fan", "flower", "curtain"]:
 		Juice.play("swing", 1.7, -13.0)
 
+func snipe(to_player: Vector2, delta: float):
+	# From phase 2 he also aims at you in the middle of his patterns
+	if phase < 2 or mode != "cast" or pattern == "fan":
+		return
+	snipe_wait -= delta
+	if snipe_wait > 0.0:
+		return
+	snipe_wait = (1.2 if phase == 2 else 0.85) * mercy()
+	for i in 3:
+		var way := Vector2.RIGHT.rotated(to_player.angle() + (i - 1) * 0.14)
+		Juice.fire(global_position + way * 66.0, way * 330.0, 1, 0.0, 5.0)
+	Juice.play("swing", 1.2, -6.0)
+
+func watch_gap(to_player: Vector2, delta: float):
+	# Standing on top of him while he fills the room used to be safe. Not anymore
+	if mode != "cast" or to_player.length() > swipe_range - 20.0:
+		hug_time = maxf(hug_time - delta, 0.0)
+		return
+	hug_time += delta
+	if hug_time < [0.75, 0.55, 0.4][phase - 1] * mercy():
+		return
+	hug_time = 0.0
+	if absf(angle_difference($Body.rotation, to_player.angle())) < 1.4:
+		set_mode("wind_swipe", swipe_time * 0.8)
+		$Body/Fangs.open_wide(1.0)
+	else:
+		set_mode("wind_kick", 0.35)
+
+func shake_ceiling():
+	# Every landing knows how to find you. Harder settings bring more of the roof down
+	var count := maxi(roundi((1 + phase) / mercy()), 1)
+	for i in count:
+		var rock := Rockfall.new()
+		var spot: Vector2 = player.global_position + player.velocity * 0.4
+		if i > 0:
+			spot += Vector2.RIGHT.rotated(randf() * TAU) * randf_range(90.0, 230.0)
+		var half := get_half() - Vector2(40, 40)
+		rock.position = spot.clamp(-half, half)
+		rock.wait = 0.14 * i
+		get_tree().current_scene.add_child(rock)
+
 func curtain(thin: float):
 	# Walls of hair with one gap, and the gap moves a little every time
 	shot_wait = 0.68 * thin
@@ -145,11 +186,15 @@ func swipe(to_player: Vector2):
 	var off := absf(angle_difference($Body.rotation, to_player.angle()))
 	attack_wait = attack_gap * (0.5 if angry else 0.8)
 	set_mode("rest", rest_time * 0.45)
+	# The swing throws hair out in front of him, so backing straight up isn't enough
+	for i in 5 + 2 * phase:
+		var way := forward.rotated(lerpf(-swipe_wide, swipe_wide, i / (4.0 + 2.0 * phase)))
+		Juice.fire(global_position + way * 90.0, way * 240.0, 0, 0.0, 5.0)
 	if to_player.length() < swipe_range and off < swipe_wide and player.height <= 0.0:
 		player.take_hit(1, to_player.normalized() * 750.0)
 
 func kick_hairs():
-	kick_wait = 4.0
+	kick_wait = 2.5
 	var back := -Vector2.RIGHT.rotated($Body.rotation)
 	var cloud := Cloud.new()
 	cloud.position = global_position + back * 125.0

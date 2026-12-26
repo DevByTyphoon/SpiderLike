@@ -24,11 +24,13 @@ func _init(floor_number: int):
 			break
 	give_rooms_jobs()
 	place_elite(floor_number)
-	# Every fourth floor starting from the second is the Old Burrow, and it has an owner
-	if (floor_number - 1) % 4 == 1:
+	# The floors go around in a circle: Mossy Den, Old Burrow, Cold Hollow, The Nest.
+	# Some of them have an owner. An empty one just has the way down
+	var owner: String = ["lynx", "hollowfang", "", ""][(floor_number - 1) % 4]
+	if owner != "":
 		for cell in cells.values():
 			if cell.type == "boss":
-				cell.boss = "hollowfang"
+				cell.boss = owner
 				cell.cleared = false
 
 func place_elite(floor_number: int):

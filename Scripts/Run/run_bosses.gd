@@ -1,5 +1,5 @@
 extends "res://Scripts/Run/run_fights.gd"
-# Mini bosses and Hollowfang.
+# Mini bosses, and the big boss at the end of a floor.
 # It is one part of waves.gd. The parts stack up, and this one can use everything in the parts before it.
 
 # --- ROOMS ---
@@ -77,20 +77,26 @@ func show_bar(enemy, title: String):
 	add_child(boss_layer)
 	boss_layer.add_child(bar)
 
-# --- HOLLOWFANG ---
+# --- BIG BOSSES ---
 
-const BOSS_NAME := "HOLLOWFANG"
-const BOSS_TITLE := "Elder of the Old Burrow"
+# scene, name, title, health, what it says when you win
+# To rename one, just change it here
+const BOSSES := {
+	"lynx": ["res://Scenes/Bosses/lynx_boss.tscn", "THORNMOTHER", "Keeper of the Mossy Den", 65, "Thornmother Has Fallen"],
+	"hollowfang": ["res://Scenes/Bosses/goliath_birdeater.tscn", "HOLLOWFANG", "Elder of the Old Burrow", 90, "Hollowfang Has Fallen"],
+}
 const BOSS_PRIZE := Vector2(0, 200)
 
-func boss_fight():
+func boss_fight(id: String):
+	var info: Array = BOSSES[id]
 	var cell: Dictionary = plan.cells[here]
 	var level := get_level()
-	var boss = goliath_scene.instantiate()
+	var boss = load(info[0]).instantiate()
 	boss.boss = true
 	boss.position = Vector2.ZERO
 	toughen(boss, 0, 1.0 + (level.speed - 1.0) * 0.6)
-	boss.max_health = 65 + 15 * level.health + 12 * maxi(floor_number - 2, 0)
+	# They come back every four floors, and they come back tougher
+	boss.max_health = info[3] + (35 if id == "hollowfang" else 20) * level.health + 12 * maxi(floor_number - 2, 0)
 	get_parent().add_child(boss)
 
 	# The entrance. You can't move, and the camera drifts over to him
@@ -105,13 +111,13 @@ func boss_fight():
 	boss.wake_up()
 	await pause(0.7)
 	boss.roar()
-	name_card(BOSS_NAME, BOSS_TITLE)
+	name_card(info[1], info[2])
 	await pause(1.0)
 	var back := create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
 	back.tween_property(camera, "position", home, 0.4)
 	player.set_physics_process(true)
 
-	show_bar(boss, BOSS_NAME)
+	show_bar(boss, info[1])
 
 	while is_instance_valid(boss) and player.health > 0:
 		await Juice.get_tree().process_frame
@@ -131,7 +137,7 @@ func boss_fight():
 	prize.run = self
 	prize.position = BOSS_PRIZE
 	room.add_child(prize)
-	show_banner("Hollowfang Has Fallen", "The way down is open", 2.6)
+	show_banner(info[4], "The way down is open", 2.6)
 
 var boss_layer: CanvasLayer
 
@@ -148,7 +154,7 @@ func call_brood():
 	for i in 2:
 		spawn(false, spider_scene)
 
-func on_goliath_dead(spot: Vector2):
+func on_boss_dead(spot: Vector2):
 	for i in 16:
 		drop("web", spot)
 	for i in 2:

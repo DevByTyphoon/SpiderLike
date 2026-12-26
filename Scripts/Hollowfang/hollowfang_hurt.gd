@@ -10,6 +10,9 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 	var hard := push.length() >= 500.0 or charge >= 0.2
 	if mode == "stunned":
 		amount += 1
+	else:
+		# His guard soaks up some of it. Break it to really hurt him
+		amount = maxi(roundi(amount * tough), 1)
 	health -= amount
 	flash_left = 0.08
 	set_tint(Color.WHITE, 0.85)
@@ -41,17 +44,30 @@ func get_bar() -> Dictionary:
 
 func break_guard():
 	cracks = 0
-	guard += 1  # tougher every time
+	guard += 2  # tougher every time
 	if is_instance_valid(marker):
 		marker.queue_free()
 	close_fangs()
 	set_mode("stunned", stun_time)
-	Juice.wipe_bullets(global_position, 3000.0)
+	# Only the bullets close to you go away. The rest are still coming
+	Juice.wipe_bullets(global_position, 340.0)
 	Juice.shake(1.0)
 	Juice.freeze(0.14)
 	Juice.play("kill", 0.5)
 	Juice.ring(global_position, 200.0, Color("ffd24a"))
 	get_tree().call_group("run", "show_banner", "Guard Broken!", "Hit it while it's down", 1.2)
+
+func wake_from_stun():
+	# He gets up angry, and throws you off him
+	Juice.fire_ring(global_position, 18 + 4 * phase, 235.0, 1, randf() * TAU, 0.0, 6.0, 62.0)
+	Juice.ring(global_position, 230.0, Color("ff5030"))
+	Juice.shake(0.7)
+	Juice.play("kill", 0.4)
+	var away: Vector2 = player.global_position - global_position
+	if away.length() < 210.0 and player.dodge_left <= 0.0:
+		player.velocity = away.normalized() * 900.0
+	attack_wait = 0.0
+	set_mode("walk", 0.0)
 
 func daze(_seconds: float):
 	pass  # too big to stun. Breaking its guard is the only way
@@ -82,7 +98,7 @@ func die():
 	Juice.last_kill = global_position
 	get_tree().call_group("player", "on_kill")
 	get_tree().call_group("run", "on_enemy_dead", global_position, true)
-	get_tree().call_group("run", "on_goliath_dead", global_position)
+	get_tree().call_group("run", "on_boss_dead", global_position)
 	queue_free()
 
 func is_deadly() -> bool:

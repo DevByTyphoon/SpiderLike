@@ -4,14 +4,16 @@ extends "res://Scripts/Enemies/jumping_spider.gd"
 
 const Fissure := preload("res://Scripts/Hollowfang/fissure.gd")
 const Cloud := preload("res://Scripts/Hollowfang/hair_cloud.gd")
+const Rockfall := preload("res://Scripts/Hollowfang/rockfall.gd")
 
 @export var turn_speed := 2.1
-@export var guard := 5            # heavy hits it takes to stun it
-@export var stun_time := 2.0
+@export var guard := 7            # heavy hits it takes to stun it
+@export var stun_time := 1.8
+@export var tough := 0.6          # how much of each hit gets through while his guard is up
 @export var swipe_time := 0.45
 @export var swipe_range := 185.0
 @export var swipe_wide := 1.0
-@export var attack_gap := 1.0
+@export var attack_gap := 0.65
 
 var mode := "walk"
 var mode_left := 0.0
@@ -24,6 +26,8 @@ var angry := false
 var boss := false        # waves.gd turns this on for the real fight
 var phase := 1
 var shed_wait := 0.0
+var hug_time := 0.0       # how long you've been standing on him
+var snipe_wait := 1.0
 
 # What he does, in order, over and over, in each phase
 const PLANS := [
@@ -47,6 +51,10 @@ var thud_wait := 0.0
 var full_health := 0
 
 # --- HELPERS ---
+
+func mercy() -> float:
+	# Easier settings leave more time between things
+	return [1.4, 1.0, 0.8][clampi(int(Juice.settings.difficulty), 0, 2)]
 
 func set_mode(new_mode: String, seconds: float):
 	mode = new_mode

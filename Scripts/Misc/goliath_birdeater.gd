@@ -7,8 +7,10 @@ extends "res://Scripts/Hollowfang/hollowfang_moves.gd"
 #   hiss   = shoves you back and calls his young
 #   casts  = stands still and fills the room with hairs. The patterns are in cast()
 #
-# Phase 2: he pounces twice, and the floor stays cracked and burning
-# Phase 3: he pounces three times, and sheds clouds of hair across the arena
+# Every pounce shakes rocks loose from the ceiling.
+#
+# Phase 2: he pounces three times, the floor stays cracked and burning, and he aims at you mid-pattern
+# Phase 3: he pounces four times, and sheds clouds of hair across the arena
 #
 # Bait a pounce into a boulder and he breaks his own guard.
 # Heavy hits (Crunch, Sweep, Slam, lunges, Counters) crack its guard.
@@ -35,7 +37,7 @@ func _init():
 	leap_far = 470.0
 	leap_high = 120.0
 	land_radius = 110.0
-	rest_time = 1.0
+	rest_time = 0.8
 	personal_space = 150.0
 	body_size = 1.0
 	normal_color = Color("a8542c")
@@ -123,11 +125,17 @@ func _physics_process(delta: float):
 			if mode_left <= 0.0:
 				attack_wait = 0.0
 				set_mode("walk", 0.0)
-		"rest", "stunned":
+		"stunned":
+			stop(delta)
+			if mode_left <= 0.0:
+				wake_from_stun()
+		"rest":
 			stop(delta)
 			if mode_left <= 0.0:
 				set_mode("walk", 0.0)
 
+	watch_gap(to_player, delta)
+	snipe(to_player, delta)
 	shed(delta)
 	move_and_slide()
 	update_look(delta)

@@ -47,8 +47,8 @@ var webs := 0
 var web_pop := 0.0
 var fights_won := 0
 var trapdoor_scene: PackedScene
-var goliath_scene: PackedScene
-var skip_to_boss := false  # F4 in the editor
+var skip_to_boss := false  # F4 and F9 in the editor
+var boss_floor := 2        # which floor they skip to
 var skip_floor := false
 var cheers := ["Room Cleared!", "Squashed!", "Web Swept!", "Stylish!", "Grotesque!", "Sly!"]
 var cheersnohit := ["Not a Scratch!", "Baller!", "Like A True arachnid!", "Insane!"]

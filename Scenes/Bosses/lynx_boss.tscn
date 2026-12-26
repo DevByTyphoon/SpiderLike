@@ -1,0 +1,54 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Lynx/lynx_boss.gd" id="1_lynx"]
+[ext_resource type="Script" uid="uid://cwnsuvfc4ppwh" path="res://Scripts/Body/fangs.gd" id="2_lynx"]
+[ext_resource type="Script" uid="uid://bu1d5y1pmi8ht" path="res://Scripts/Body/legs.gd" id="3_lynx"]
+[ext_resource type="Texture2D" path="res://Assets/Sprites/Enemies/Lynx Boss/Lynx Boss Abdomen.png" id="4_lynx"]
+[ext_resource type="Texture2D" path="res://Assets/Sprites/Enemies/Lynx Boss/Lynx Boss Head.png" id="5_lynx"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_a"]
+radius = 34.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_b"]
+radius = 18.0
+
+[node name="LynxBoss" type="CharacterBody2D"]
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("1_lynx")
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Fangs" type="Node2D" parent="Body"]
+script = ExtResource("2_lynx")
+
+[node name="Look" type="Node2D" parent="Body"]
+scale = Vector2(2, 2)
+
+[node name="Abdomen" type="Sprite2D" parent="Body/Look"]
+texture = ExtResource("4_lynx")
+
+[node name="Head" type="Sprite2D" parent="Body/Look"]
+texture = ExtResource("5_lynx")
+
+[node name="Legs" type="Node2D" parent="Body"]
+script = ExtResource("3_lynx")
+style = "Lynx"
+step_time = 0.15
+leg_color = Color(0.61, 0.77, 0.24, 1)
+outline_color = Color(0.09, 0.19, 0.1, 1)
+leg_size = 1.6
+thickness = 9.0
+step_distance = 46.0
+hip_width = 6.0
+hairs = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_a")
+
+[node name="HitArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitArea"]
+shape = SubResource("CircleShape2D_b")

@@ -30,7 +30,7 @@ func walk(to_player: Vector2, delta: float):
 	attack_wait -= delta
 	if attack_wait > 0.0:
 		return
-	if distance < swipe_range - 15.0 and off < 0.9 and not swiped:
+	if distance < swipe_range - 15.0 and off < 0.9 and (not swiped or phase > 1):
 		swiped = true
 		set_mode("wind_swipe", swipe_time * (0.8 if angry else 1.0))
 		$Body/Fangs.open_wide(1.0)
@@ -41,7 +41,7 @@ func walk(to_player: Vector2, delta: float):
 		attacks += 1
 		match next:
 			"pounce":
-				pounces_left = phase - 1
+				pounces_left = phase
 				start_pounce(crouch_time * (0.8 if angry else 1.0))
 			"hiss":
 				set_mode("wind_hiss", 0.8)
@@ -57,7 +57,7 @@ func start_pounce(seconds: float):
 	Juice.play("swing", 0.35)
 
 func aim_pounce():
-	var way: Vector2 = player.global_position + player.velocity * 0.35 - global_position
+	var way: Vector2 = player.global_position + player.velocity * 0.45 - global_position
 	leap_to = global_position + way.limit_length(leap_far)
 	var room = Juice.get_room()
 	if room != null and "half" in room:
@@ -98,7 +98,8 @@ func land():
 	if smash_boulders():
 		break_guard()
 		return
-	Juice.fire_ring(global_position, 20 + 4 * phase, 205.0, 0, randf() * TAU, 0.0, 7.0, 60.0)
+	shake_ceiling()
+	Juice.fire_ring(global_position, 20 + 4 * phase, 225.0, 0, randf() * TAU, 0.0, 7.0, 60.0)
 	if phase >= 2:
 		Juice.fire_ring(global_position, 14, 130.0, 1, randf() * TAU, 0.0, 7.0, 60.0)
 		var fissure := Fissure.new()

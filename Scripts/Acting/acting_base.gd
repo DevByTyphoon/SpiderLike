@@ -11,6 +11,7 @@ const FEEL := {
 	"wheel": [420.0, 18.0, 0.13],
 	"cellar": [170.0, 9.0, 0.0],
 	"goliath": [150.0, 14.0, 0.0],
+	"lynx": [440.0, 20.0, 0.07],
 	"regius": [520.0, 22.0, 0.09],
 	"rattlejaw": [460.0, 20.0, 0.08],
 	"landlord": [280.0, 18.0, 0.1],
@@ -72,6 +73,19 @@ func feet(pair: int, stretch: Vector2, extra: Vector2, grip: float):
 
 func nudge(n: int, extra: Vector2):
 	shift[n] = (shift[n] as Vector2) + extra
+
+func place(n: int, x: float, y: float, grip: float):
+	# Puts one foot at an exact spot around the body, wherever it used to stand
+	pull[n] = Vector2.ZERO
+	shift[n] = Vector2(x, y)
+	hold[n] = grip
+
+func place_pair(pair: int, x: float, y: float, grip: float):
+	place(pair, x, y, grip)
+	place(pair + 4, x, y, grip)
+
+func shiver(amount: float) -> Vector2:
+	return Vector2(randf_range(-1, 1), randf_range(-1, 1)) * amount
 
 func foot(n: int, side: float, rest: Vector2) -> Vector2:
 	# The leg scripts ask this where each foot belongs

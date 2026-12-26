@@ -12,7 +12,7 @@ extends "res://Scripts/Acting/acting_bosses.gd"
 #   acting_shared.gd     Poses more than one spider uses, like leaping and being dizzy.
 #   acting_den.gd        Poses for the jumper, the spitter, and the trapdoor.
 #   acting_burrow.gd     Poses for the wheel spider, the cellar spider, and Hollowfang.
-#   acting_bosses.gd     Poses for the mini bosses.
+#   acting_bosses.gd     Poses for the mini bosses, and the lynx boss.
 
 func _init(spider, new_kind: String):
 	me = spider
@@ -63,6 +63,8 @@ func update(delta: float):
 			cellar()
 		"goliath":
 			goliath()
+		"lynx":
+			lynx(delta)
 		"regius":
 			regius(delta)
 		"rattlejaw":
