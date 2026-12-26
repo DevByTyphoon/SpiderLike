@@ -25,6 +25,7 @@ var stream_angle := 0.0
 var hop_left := randf_range(0.5, 1.5)
 
 func _init():
+	acts = "spitter"
 	max_health = 3
 	leap_time = 0.34
 	leap_high = 60.0

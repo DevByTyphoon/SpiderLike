@@ -59,6 +59,7 @@ var thud_wait := 0.0
 var full_health := 0
 
 func _init():
+	acts = "goliath"
 	max_health = 22
 	bulk = 5
 	heavy = true
@@ -260,6 +261,7 @@ func pounce():
 func land():
 	velocity = Vector2.ZERO
 	height = 0.0
+	sprite.scale = rest_scale * Vector2(0.74, 1.3)
 	Juice.shake(1.0)
 	Juice.play("slam", 0.75, 2.0)
 	Juice.crack(global_position, land_radius)
@@ -557,24 +559,16 @@ func pose():
 	var tremble := Vector2(randf_range(-1, 1), randf_range(-1, 1))
 	match mode:
 		"wind_pounce", "wind_hiss", "wind_cast", "roar":
-			sprite.scale = rest_scale * Vector2(0.86, 1.1)
-			sprite.position = rest_position + Vector2(-8, 0) + tremble * 2.0
-			$Body.scale *= 1.1
+			# The rearing up itself is in enemy_acting.gd
+			$Body.scale *= 1.06
 			flair.anger = 1.0
-			$Body/Legs.strike = 0.6
-			$Body/Legs.strike_side = 0.0
 		"cast":
 			# He shakes the hairs loose
-			sprite.position = rest_position + tremble * 2.5
+			sprite.position += tremble * 1.5
 			flair.anger = 0.8
 		"asleep":
 			flair.anger = 0.5
-		"air":
-			sprite.scale = rest_scale * Vector2(1.1, 0.92)
-		"wind_kick":
-			sprite.rotation = rest_rotation + sin(mode_left * 60.0) * 0.12
 		"stunned":
-			sprite.scale = rest_scale * Vector2(1.08, 0.9)
 			if flash_left <= 0.0:
 				set_tint(Color("ffd24a"), 0.2 + 0.15 * sin(mode_left * 14.0))
 	if angry:

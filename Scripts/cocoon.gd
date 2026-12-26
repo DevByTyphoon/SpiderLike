@@ -31,6 +31,10 @@ func take_damage(_amount, push := Vector2.ZERO, _charge := 0.0):
 	queue_free()
 
 func _draw():
+	var room = get_parent()
+	if "art" in room and room.art != null:
+		room.art.put(self, "cocoon%d" % (int(angle / (PI / 4.0)) % 4), Vector2.ZERO)
+		return
 	var cream := Color("e8dcc0")
 	draw_set_transform(Vector2(3, 7), angle, Vector2(1.0, 0.6))
 	draw_circle(Vector2.ZERO, 23.0, Color(0, 0, 0, 0.3))

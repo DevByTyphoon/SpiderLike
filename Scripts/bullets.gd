@@ -92,6 +92,9 @@ func _physics_process(delta: float):
 		rocks = room.boulders
 
 	var here: Vector2 = player.global_position
+	# Bullets vanish at the walls. The test scene has no walls, so there they
+	# vanish once they're far from you, wherever the fight has wandered off to
+	var middle := here if room == null else Vector2.ZERO
 	var grounded: bool = player.height <= 0.0 and player.health > 0
 	var hurt := false
 	var close := 0
@@ -106,7 +109,7 @@ func _physics_process(delta: float):
 		spots[i] = spot
 		lives[i] -= delta
 		var kind := kinds[i]
-		var gone := lives[i] <= 0.0 or absf(spot.x) > wide or absf(spot.y) > tall
+		var gone := lives[i] <= 0.0 or absf(spot.x - middle.x) > wide or absf(spot.y - middle.y) > tall
 
 		if kind == FRIEND:
 			for enemy in Juice.get_enemies():

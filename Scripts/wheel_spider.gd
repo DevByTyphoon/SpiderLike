@@ -18,6 +18,10 @@ var wait_left := randf_range(0.5, 1.5)
 var roll_way := Vector2.RIGHT
 var bounces := 0
 var spin_angle := 0.0
+var skip_time := 0.0
+var last_part := 0.0
+var squash := 0.0
+var was_rolling := false
 var spray_wait := 0.0
 var knocked := 0.0         # you hit it, so now it hurts other spiders
 var knocked_down := []
@@ -25,6 +29,7 @@ var path := []             # where the roll is going to go
 var ball: Node2D
 
 func _init():
+	acts = "wheel"
 	max_health = 4
 	packs = false
 	creep_speed = 150.0
@@ -56,6 +61,10 @@ func change_state(new_state: State, time: float):
 	super.change_state(new_state, time)
 
 func uncurl():
+	if act == "roll":
+		# Out of the roll and very dizzy
+		sprite.scale = rest_scale * Vector2(1.4, 0.65)
+		was_rolling = true
 	act = ""
 	knocked = 0.0
 	show_ball(false)
@@ -86,6 +95,7 @@ func _physics_process(delta: float):
 	if state == State.REST:
 		velocity = velocity.move_toward(Vector2.ZERO, 2500.0 * delta)
 		if state_left <= 0.0:
+			was_rolling = false
 			change_state(State.CREEP, 0.0)
 			wait_left = roll_wait * (1.0 - 0.1 * Juice.heat)
 	elif act == "roll":
@@ -98,11 +108,9 @@ func _physics_process(delta: float):
 	if act != "roll":
 		move_and_slide()
 	update_look(delta)
-	if act == "curl":
-		# Pulls itself in tight before it goes
-		var ready_amount := clampf(1.0 - act_left / curl_time, 0.0, 1.0)
-		sprite.scale = rest_scale * (1.0 - 0.3 * ready_amount)
-		sprite.position = rest_position + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 2.0 * ready_amount
+	if act == "roll":
+		# Squashes flat every time it touches the ground
+		$Body.scale *= Vector2(1.0 + 0.32 * squash, 1.0 - 0.3 * squash)
 	queue_redraw()
 
 func creep(to_player: Vector2, delta: float):
@@ -170,6 +178,15 @@ func roll(delta: float):
 	spin_angle += pace / 24.0 * delta * (1.0 if roll_way.x >= 0.0 else -1.0)
 	$Body.rotation = 0.0
 	ball.rotation = spin_angle
+	# Skips along the ground like a stone. It only looks like it's in the air
+	skip_time += delta
+	var hop_part := fmod(skip_time, 0.42) / 0.42
+	if hop_part < last_part:
+		squash = 1.0
+		Juice.burst(global_position, -roll_way, 3, Color.LIGHT_GRAY, 50.0, 0.4)
+	last_part = hop_part
+	squash = lerpf(squash, 0.0, 1.0 - exp(-14.0 * delta))
+	ball.position = Vector2(0, -20.0 * 4.0 * hop_part * (1.0 - hop_part))
 	ball.material.set_shader_parameter("tint", Color("ffd24a") if knocked > 0.0 else Color.WHITE)
 	ball.material.set_shader_parameter("amount", 0.6 if knocked > 0.0 else (0.85 if flash_left > 0.0 else 0.0))
 
@@ -265,6 +282,13 @@ func paint_ball():
 	Juice.dot(ball, Vector2.ZERO, 12.0, GOLD)
 
 func _draw():
+	if not dead and state == State.REST and was_rolling:
+		# Seeing stars
+		for i in 3:
+			var turn := Time.get_ticks_msec() * 0.007 + TAU * i / 3.0
+			var spot := Vector2(0, -34) + Vector2(cos(turn) * 24.0, sin(turn) * 8.0)
+			Juice.dot(self, spot, 4.5, Color("2a1c10"))
+			Juice.dot(self, spot, 2.5, Color("ffe27a"))
 	if dead or act != "curl" or path.size() < 2:
 		return
 	var ready_amount := clampf(1.0 - act_left / curl_time, 0.0, 1.0)

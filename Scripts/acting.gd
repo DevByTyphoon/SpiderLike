@@ -36,6 +36,9 @@ var thrash := 0.0         # shaking something in his jaws
 var low := 0.0            # crouched after a Slam
 var skid := 0.0           # sliding out of a spin
 var glance := 0.0         # looks back after a Counter
+var brake := 0.0          # digging in after a sprint
+var stride := 0.0         # where he is in the gallop
+var strides := 0
 var was_spinning := false
 var was_slamming := false
 
@@ -68,6 +71,14 @@ func start(new_act: String):
 func on_bite_hit(kind: String):
 	blood = 2.5
 	thrash = {"crunch": 0.42, "charge": 0.42, "zip": 0.36, "rip": 0.3}.get(kind, 0.16)
+
+func start_sprint():
+	# Springs forward from a crouch
+	stride = -PI / 2.0
+	strides = 0
+	brake = 0.0
+	act = ""
+	move_speed += Vector2(380, 0)
 
 func on_riposte():
 	glance = 0.95
@@ -104,6 +115,7 @@ func update(delta: float):
 	low = maxf(low - delta, 0.0)
 	skid = maxf(skid - delta, 0.0)
 	glance = maxf(glance - delta, 0.0)
+	brake = maxf(brake - delta, 0.0)
 	blood = maxf(blood - delta, 0.0)
 	for n in 8:
 		pull[n] = Vector2.ONE
@@ -168,6 +180,37 @@ func update(delta: float):
 		to_move = Vector2(5, 0)
 		to_tail = 0.2 * sin(time * 9.0)
 		feet(0, Vector2(1.0, 0.32), Vector2(20, 0), 40.0)
+	elif me.sprinting:
+		# A gallop. The front legs reach while the back legs push, then they swap
+		stride += speed * 0.046 * delta
+		var push := sin(stride)
+		var steer := clampf(angle_difference(me.get_node("Body").rotation, me.velocity.angle()), -1.0, 1.0)
+		to_size = Vector2(1.1 + 0.17 * push, 0.92 - 0.12 * push)
+		to_move = Vector2(9.0 * sin(stride + 0.6), 0)
+		to_turn = 0.07 * sin(stride * 0.5) + 0.35 * steer
+		to_head = 0.45 * steer
+		to_tail = 0.2 * sin(stride * 0.5 - 0.8) - 0.6 * steer
+		to_jaw = 0.4
+		hop = 8.0 * maxf(push, 0.0)
+		for n in 8:
+			var part: float = stride + [0.0, 0.8, 2.5, 3.3][n % 4] + (0.4 if n >= 4 else 0.0)
+			shift[n] = Vector2(32.0 * sin(part) + (8.0 if n % 4 == 0 else 0.0), 0)
+			pull[n] = Vector2(1.0, 0.76 - 0.16 * cos(part))
+			hold[n] = 48.0
+		# Dust kicks up every time his back legs push
+		if int(stride / TAU) > strides:
+			strides = int(stride / TAU)
+			var way: Vector2 = me.velocity.normalized()
+			Juice.burst(me.global_position - way * 40.0, -way, 5, Color.LIGHT_GRAY, 30.0, 0.5)
+	elif brake > 0.0:
+		# Front legs out, back end swinging around
+		var left := brake / 0.34
+		to_move = Vector2(-12.0 * left, 0)
+		to_size = Vector2(0.86, 1.14)
+		to_turn = 0.2 * left * sin(time * 24.0)
+		to_tail = 0.5 * left * sin(time * 24.0 + 1.0)
+		feet(-1, Vector2(1.04, 1.16), Vector2(13.0 * left, 0), 34.0)
+		feet(0, Vector2(1.0, 1.1), Vector2(24.0 * left, 0), 34.0)
 	elif skid > 0.0:
 		var left := skid / 0.45
 		to_turn = 0.22 * left * sin(time * 26.0)

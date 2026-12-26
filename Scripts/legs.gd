@@ -88,6 +88,8 @@ func _physics_process(delta):
 	new_spot = body.global_transform
 	if delta <= 0.0:
 		return
+	if acting != null and acting.has_method("sync_late"):
+		acting.sync_late()
 
 	# Spin attack: fling the legs out and whip them around
 	if stretch > 0.0:

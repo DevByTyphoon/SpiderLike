@@ -35,7 +35,13 @@ var throw_left := 0.0
 var side := 1.0 if randf() < 0.5 else -1.0
 var digging := 0.0
 
+var door := 0.0          # how far open the lid is
+var door_speed := 0.0
+var door_time := 0.0     # keeps it open for a moment
+var door_size := 1.0
+
 func _init():
+	acts = "trapdoor"
 	max_health = 4
 	creep_speed = 215.0
 	crouch_time = 0.5
@@ -70,6 +76,7 @@ func _physics_process(delta):
 		add_collision_exception_with(player)
 
 	state_left -= delta
+	update_door(delta)
 	if buried:
 		wait_below(delta)
 		return
@@ -99,10 +106,16 @@ func _physics_process(delta):
 	move_and_slide()
 	update_look(delta)
 	if digging > 0.0:
-		# Sinks into the ground, wriggling
-		var left := digging / dig_time
-		$Body.scale *= maxf(left, 0.1)
-		$Body.rotation += sin(digging * 60.0) * 0.12
+		# Jumps up, then dives headfirst down his own hole
+		var done := clampf(1.0 - digging / dig_time, 0.0, 1.0)
+		if done < 0.4:
+			$Body.position.y -= 34.0 * sin(PI * done / 0.4)
+		else:
+			var down := (done - 0.4) / 0.6
+			$Body.scale *= 1.0 - 0.66 * down
+			$Body.rotation += 1.6 * delta * strafe
+			$Body/Look.modulate = Color.WHITE.lerp(Color(0.16, 0.13, 0.13), down)
+			$Body/Legs.modulate = $Body/Look.modulate
 	queue_redraw()
 
 # --- UNDERGROUND ---
@@ -129,13 +142,6 @@ func wait_below(delta):
 			wake_up()
 		elif wait_left <= 0.0:
 			start_tunnel()
-
-	if not is_instance_valid(lid):
-		make_lid()
-	if is_instance_valid(lid):
-		lid.visible = buried and tunnel_left <= 0.0
-		lid.queue_redraw()
-		silk.queue_redraw()
 
 func wake_up():
 	change_state(State.CROUCH, crouch_time)
@@ -164,8 +170,11 @@ func unbury():
 	$Body.show()
 	$Body.scale = Vector2.ONE * body_size
 	sprite.scale = rest_scale * Vector2(1.6, 0.6)
-	if is_instance_valid(lid):
-		lid.hide()
+	$Body/Look.modulate = Color.WHITE
+	$Body/Legs.modulate = Color.WHITE
+	# The lid gets flung open, and falls shut behind him
+	door_time = 0.8
+	door_speed = 34.0
 	var room = Juice.get_room()
 	if room != null and room.has_method("dig_hole"):
 		room.dig_hole(global_position)
@@ -332,13 +341,23 @@ func run_home(delta):
 	run_left -= delta
 	var way := home - global_position
 	if way.length() < 18.0 or run_left <= 0.0:
-		digging = dig_time
+		start_digging()
 		return
 	face(way, delta)
 	var goal := (way.normalized() + spread_out() * 0.5).limit_length(1.0)
 	velocity = velocity.move_toward(goal * creep_speed, 1800.0 * delta)
 
+func start_digging():
+	digging = dig_time
+	door = 0.0
+	door_speed = 30.0
+	if not is_instance_valid(lid):
+		make_lid()
+	if is_instance_valid(lid):
+		lid.position = global_position
+
 func bury():
+	door_time = 0.0
 	buried = true
 	roaming = false
 	throw_left = 0.0
@@ -356,7 +375,7 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 	if caught:
 		unbury()
 		amount *= 2
-	digging = 0.0
+	stop_digging()
 	throw_left = 0.0
 	super.take_damage(amount, push, charge)
 	if caught and not dead:
@@ -371,8 +390,13 @@ func stun(seconds: float):
 		return
 	if buried:
 		unbury()
-	digging = 0.0
+	stop_digging()
 	super.stun(seconds)
+
+func stop_digging():
+	digging = 0.0
+	$Body/Look.modulate = Color.WHITE
+	$Body/Legs.modulate = Color.WHITE
 
 # --- THE LID ---
 
@@ -412,6 +436,35 @@ func paint_silk():
 		if glint < 1.0:
 			Juice.dot(silk, end.lerp(start, glint), 3.0, Color(1, 1, 1, 0.9 * sin(PI * glint)))
 
+func update_door(delta: float):
+	# The lid is a real door on a silk hinge. 0 is shut, and about 2.8 is flipped right over
+	door_time = maxf(door_time - delta, 0.0)
+	var goal := 0.0
+	if door_time > 0.0 or digging > 0.0:
+		goal = 2.8
+	elif buried:
+		# It lifts a crack when it feels you, and you can see it looking out
+		goal = 0.5 * rattle + 0.05 * rattle * sin(Time.get_ticks_msec() * 0.05)
+	var opening := goal > door
+	door_speed += ((goal - door) * (340.0 if opening else 520.0) - door_speed * (16.0 if opening else 20.0)) * delta
+	door += door_speed * delta
+	if door < 0.0:
+		if door_speed < -7.0 and is_instance_valid(lid) and lid.visible:
+			Juice.burst(lid.position, Vector2.UP, 10, Color.LIGHT_GRAY, 180.0, 0.5)
+			Juice.play("hit", 0.6, -5.0)
+			Juice.shake(0.12)
+		door = 0.0
+		door_speed = 0.0
+
+	if not is_instance_valid(lid):
+		make_lid()
+	if is_instance_valid(lid):
+		var here := buried and tunnel_left <= 0.0
+		lid.visible = here or digging > 0.0 or door_time > 0.0 or door > 0.05
+		silk.visible = here and door_time <= 0.0
+		lid.queue_redraw()
+		silk.queue_redraw()
+
 func paint_lid():
 	var room = Juice.get_room()
 	var dirt := Color("54453a")
@@ -419,20 +472,45 @@ func paint_lid():
 	if room != null and "theme" in room:
 		dirt = room.theme.high
 		dark = room.theme.wall
+	var wide := 28.0 * door_size
+	var tall := wide * 0.8
 
-	var shake := Vector2(randf_range(-2, 2), randf_range(-2, 2)) * rattle
-	lid.draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.75))
-	Juice.dot(lid, Vector2.ZERO, 27.0, dark.lerp(dirt, 0.35))
-	Juice.dot(lid, Vector2.ZERO, 24.0, Color(0.02, 0.02, 0.03))
-	# The lid lifts as it wakes up, and you can see it looking at you
-	var lift := Vector2(0, -11.0 * rattle) + shake
-	if rattle > 0.3:
+	# The hole, with a ring of silk around it
+	for i in 10:
+		var way := Vector2.RIGHT.rotated(TAU * i / 10.0 + 0.2) * Vector2(1.0, 0.8)
+		lid.draw_line(way * wide, way * (wide + 7.0 + 4.0 * (i % 3)), Color(0.85, 0.84, 0.76, 0.35), 2.0)
+	oval(Vector2.ZERO, wide + 3.0, tall + 3.0, Color(0.62, 0.62, 0.54))
+	oval(Vector2.ZERO, wide, tall, Color(0.03, 0.02, 0.02))
+	oval(Vector2(-2, -2), wide * 0.72, tall * 0.72, dark.darkened(0.45))
+	if buried and rattle > 0.25 and door < 1.2:
 		for side: float in [-1.0, 1.0]:
-			Juice.dot(lid, Vector2(6.0 * side, 14.0), 3.0, eye_shine)
-	Juice.dot(lid, lift, 24.0, dirt.darkened(0.12))
-	Juice.dot(lid, lift + Vector2(-2, -2), 20.0, dirt)
-	for spot: Vector2 in [Vector2(-9, 3), Vector2(6, -8), Vector2(11, 6), Vector2(-3, 11)]:
-		Juice.dot(lid, lift + spot, 3.0, dirt.darkened(0.2))
+			Juice.dot(lid, Vector2(wide * 0.5, 5.0 * side), 3.0, eye_shine)
+
+	# The door swings on its left edge. Past halfway you see the silk underneath
+	var flat := cos(door)
+	var middle := Vector2(-wide + wide * flat, -sin(door) * wide * 0.55)
+	var half := maxf(absf(flat) * wide, 2.0)
+	var top := flat > 0.0
+	oval(middle + Vector2(0, 4), half, tall, dark.darkened(0.5))
+	oval(middle, half, tall, dark.darkened(0.2))
+	var rim := Color(0.6, 0.58, 0.48) if top else Color(0.8, 0.8, 0.72)
+	oval(middle, half * 0.93, tall * 0.93, rim)
+	oval(middle, half * 0.8, tall * 0.8, dirt.darkened(0.12) if top else Color(0.68, 0.68, 0.6))
+	if half < 10.0:
+		return
+	if top:
+		oval(middle + Vector2(-1, -2), half * 0.68, tall * 0.66, dirt)
+		for spot: Vector2 in [Vector2(-0.35, 0.1), Vector2(0.2, -0.35), Vector2(0.4, 0.25), Vector2(-0.1, 0.42)]:
+			Juice.dot(lid, middle + spot * Vector2(half, tall), 3.0, dirt.darkened(0.25))
+	else:
+		for i in 6:
+			var way := Vector2.RIGHT.rotated(TAU * i / 6.0)
+			lid.draw_line(middle, middle + way * Vector2(half, tall) * 0.76, Color(0.9, 0.9, 0.84), 2.0)
+
+func oval(spot: Vector2, wide: float, tall: float, color: Color):
+	lid.draw_set_transform(spot, 0.0, Vector2(wide, tall) / 20.0)
+	Juice.dot(lid, Vector2.ZERO, 20.0, color)
+	lid.draw_set_transform(Vector2.ZERO)
 
 func _exit_tree():
 	if is_instance_valid(lid):

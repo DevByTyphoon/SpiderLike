@@ -13,6 +13,7 @@ var think_wait := 2.5
 var broken_left := 0.0
 
 func _init():
+	acts = "hive"
 	elite = true
 	heavy = true
 	packs = false
@@ -70,8 +71,6 @@ func _physics_process(delta: float):
 	var glow: Color = Color(0.5, 0.45, 0.55) if state == State.REST else Color.WHITE * (1.1 + 0.15 * sin(swarm.time * 9.0 if is_instance_valid(swarm) else 0.0))
 	glow.a = 1.0
 	$Body/Look/Abdomen.modulate = $Body/Look/Abdomen.modulate.lerp(glow, 1.0 - exp(-8.0 * delta))
-	if state == State.REST:
-		sprite.position = rest_position + Vector2(randf_range(-1, 1), randf_range(-1, 1))
 	queue_redraw()
 
 func hatch():

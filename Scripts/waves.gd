@@ -151,7 +151,14 @@ func play_room():
 		if cell.boss == "hollowfang":
 			await boss_fight()
 		elif cell.boss != "":
-			await elite_fight(cell.boss)
+			if met.is_empty():
+				# Straight here from the start. Meet some regular spiders first
+				var warm_up := cell.duplicate()
+				warm_up.waves = 1
+				await fight(warm_up)
+				if player.health <= 0:
+					return null
+			await elite_fight(pick_elite(cell.boss))
 		else:
 			await fight(cell)
 		if player.health <= 0:
@@ -376,6 +383,19 @@ const ELITES := {
 	"hive": ["res://Scenes/elite_hive.tscn", "THE HIVE MIND", "One mind, many mouths", 18],
 }
 
+# Which regular spider each one is the scary version of
+const ELITE_OF := {"regius": "jumper", "rattlejaw": "spitter", "landlord": "trapdoor", "hive": "swarm"}
+
+func pick_elite(planned: String) -> String:
+	# You never fight one before you've met the normal kind
+	if met.has(ELITE_OF[planned]):
+		return planned
+	var choices := []
+	for id: String in ELITE_OF:
+		if met.has(ELITE_OF[id]) and (id != "landlord" or floor_number > 1):
+			choices.append(id)
+	return "regius" if choices.is_empty() else choices.pick_random()
+
 func elite_fight(id: String):
 	var info: Array = ELITES[id]
 	var elite = load(info[0]).instantiate()
@@ -514,8 +534,8 @@ const KINDS := {
 # Which enemies live on each floor, and how common they are.
 # On floor 1, one new kind joins every fight, in this order
 const ROSTERS := {
-	"Mossy Den": {"jumper": 10.0, "trapdoor": 2.5, "swarm": 2.0, "spitter": 3.5},
-	"Old Burrow": {"jumper": 6.0, "wheel": 4.5, "cellar": 3.0, "trapdoor": 3.0, "spitter": 2.0, "swarm": 0.8},
+	"Mossy Den": {"jumper": 10.0, "swarm": 2.0, "spitter": 3.5},
+	"Old Burrow": {"jumper": 6.0, "trapdoor": 4.0, "wheel": 4.5, "cellar": 3.0, "spitter": 2.0, "swarm": 0.8},
 	"Cold Hollow": {"jumper": 9.0, "trapdoor": 3.0, "spitter": 4.5, "swarm": 1.2, "wheel": 1.5, "cellar": 1.5},
 	"The Nest": {"jumper": 8.0, "trapdoor": 3.5, "spitter": 5.0, "swarm": 2.0, "wheel": 1.5, "cellar": 1.5},
 }

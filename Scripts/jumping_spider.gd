@@ -2,6 +2,7 @@ extends CharacterBody2D
 
 const Flair := preload("res://Scripts/flair.gd")
 const Room := preload("res://Scripts/room.gd")
+const EnemyActing := preload("res://Scripts/enemy_acting.gd")
 
 enum State { CREEP, CROUCH, LEAP, REST }
 
@@ -34,6 +35,9 @@ var dead := false
 var eye_spots := [Vector2(9.5, -3.5), Vector2(9.5, 3.5)]
 var eye_shine := Color("ff5040")
 var flair: Node2D
+var acts := "jumper"      # which set of poses it uses in enemy_acting.gd
+var acting
+var size_speed := Vector2.ZERO
 var body_size := randf_range(0.92, 1.1)
 var strafe := 1.0 if randf() < 0.5 else -1.0
 var rising := RISE_TIME
@@ -84,6 +88,9 @@ func _ready():
 	flair = Flair.new()
 	$Body.add_child(flair)
 	flair.setup(sprite, eye_spots, eye_shine, true)
+	acting = EnemyActing.new(self, acts)
+	if "acting" in $Body/Legs:
+		$Body/Legs.acting = acting
 	$Body.scale = Vector2(0.15, 0.15)
 	elite_full = max_health
 	creep_speed *= randf_range(0.88, 1.12)
@@ -256,6 +263,7 @@ func _draw():
 		spot += 14.0
 
 func update_look(delta):
+	acting.update(delta)
 	var speed := minf(velocity.length() / creep_speed, 1.0)
 	var shape := Vector2.ONE
 	var tremble := Vector2.ZERO
@@ -264,11 +272,14 @@ func update_look(delta):
 		tremble = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 2.0
 	elif state == State.LEAP:
 		shape = Vector2(1.5, 0.6)
-	sprite.scale = sprite.scale.lerp(rest_scale * shape, 1.0 - exp(-18.0 * delta))
-	sprite.position = rest_position + tremble
+	# A spring, so it overshoots a little. Anything that sets the scale gives it a shove
+	shape *= acting.size
+	size_speed += ((rest_scale * shape - sprite.scale) * maxf(acting.stiff, 260.0) - size_speed * maxf(acting.damp, 20.0)) * delta
+	sprite.scale += size_speed * delta
+	sprite.position = rest_position + tremble + acting.move
 
 	step_time += delta * speed
-	sprite.rotation = rest_rotation + sin(step_time * 25.0) * 0.1 * speed
+	sprite.rotation = rest_rotation + sin(step_time * 25.0) * 0.05 * speed + acting.turn
 
 	flash_left -= delta
 	var about_to_leap := state == State.CROUCH and state_left <= lock_time
@@ -284,11 +295,14 @@ func update_look(delta):
 		height = leap_high * sin(PI * clampf(1.0 - state_left / leap_time, 0.0, 1.0))
 	else:
 		height = move_toward(height, 0.0, 700.0 * delta)
-	$Body.position = Vector2(0, -height)
+	$Body.position = Vector2(0, -height - acting.hop)
 	$Body.scale = Vector2.ONE * body_size * (1.0 + 0.5 * height / leap_high)
 	$Body.z_index = 2 if height > 10.0 else 0
 
 	resist = move_toward(resist, 1.0, 0.25 * delta)
+	flair.head_turn = acting.head
+	flair.tail = acting.tail
+	flair.swell = acting.swell
 	# At the top two ranks their eyes burn, so you know they're angry
 	flair.anger = maxf(Juice.heat - 2, 0) * 0.22
 	if state == State.CROUCH:

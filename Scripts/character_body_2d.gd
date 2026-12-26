@@ -143,7 +143,8 @@ func _physics_process(delta):
 	if lunge_left > 0.0 or recover_left > 0.0:
 		input = Vector2.ZERO
 
-	var top_speed := max_speed
+	update_sprint(input, delta)
+	var top_speed := max_speed * lerpf(1.0, sprint_speed, get_sprint())
 	if charging and get_charge() > 0.0:
 		top_speed = max_speed * charge_move
 	top_speed *= $Body/Egg.speed_factor() * style_move * ground_slow * rush
@@ -175,7 +176,12 @@ func _physics_process(delta):
 
 	if lunge_left <= 0.0 and dodge_left <= 0.0 and not swinging:
 		var target := (get_global_mouse_position() - global_position).angle()
-		$Body.rotation = lerp_angle($Body.rotation, target, 1.0 - exp(-25.0 * delta))
+		var quick_turn := 25.0
+		if sprinting and velocity.length() > 60.0:
+			# He looks where he's running. Attacks still go toward your mouse
+			target = velocity.angle()
+			quick_turn = 16.0
+		$Body.rotation = lerp_angle($Body.rotation, target, 1.0 - exp(-quick_turn * delta))
 
 	update_bite(delta)
 	update_sweep(delta)
@@ -249,6 +255,46 @@ func start_dodge():
 	Juice.burst(global_position, -dodge_direction, 12, Color.LIGHT_GRAY, 25.0, 0.6)
 	Juice.shake(0.25)
 	get_tree().call_group("items", "on_dodge")
+
+# --- SPRINT ---
+# Tap Shift to dodge. Keep holding it, and the dodge turns into a sprint.
+# Biting out of a sprint is a Rip, and spinning out of one is a Cyclone.
+
+const SPRINT_AFTER := 0.2   # how long you hold Shift before it starts
+
+@export var sprint_speed := 1.6
+@export var sprint_ramp := 0.22   # seconds to reach full speed
+
+var sprinting := false
+var sprint_time := 0.0
+var dodge_held := 0.0
+var from_sprint := 0.0            # just stopped sprinting, so attacks still count
+
+func update_sprint(input: Vector2, delta: float):
+	from_sprint = maxf(from_sprint - delta, 0.0)
+	dodge_held = dodge_held + delta if Input.is_action_pressed("dodge") else 0.0
+	var now := Time.get_ticks_msec()
+	var able: bool = dodge_held > SPRINT_AFTER and input != Vector2.ZERO and dodge_left <= 0.0 \
+			and not is_busy() and lunge_left <= 0.0 and not charging and aiming == "" and now >= glued_until
+	if able and not sprinting:
+		sprinting = true
+		sprint_time = 0.0
+		acting.start_sprint()
+		Juice.play("dash", 1.25, -7.0)
+		Juice.shake(0.12)
+		Juice.burst(global_position, -input, 14, Color.LIGHT_GRAY, 24.0, 0.9)
+	elif sprinting and not able:
+		sprinting = false
+		# Letting go makes him dig in and slide. Attacking doesn't
+		if velocity.length() > max_speed * 1.15 and not is_busy() and not charging and aiming == "":
+			acting.brake = 0.34
+			Juice.burst(global_position, velocity.normalized(), 12, Color.LIGHT_GRAY, 28.0, 0.8)
+	if sprinting:
+		sprint_time += delta
+		from_sprint = 0.15
+
+func get_sprint() -> float:
+	return clampf(sprint_time / sprint_ramp, 0.0, 1.0) if sprinting else 0.0
 
 # Only the start of a spin protects you, so timing it matters
 const SPIN_SAFE := 0.2
@@ -336,7 +382,7 @@ func update_bite(delta):
 	if ready_to_bite and charge_buffer > 0.0:
 		start_charged_bite()
 	elif ready_to_bite and buffer_left > 0.0:
-		if dodge_left > 0.0 or after_dodge > 0.0:
+		if dodge_left > 0.0 or after_dodge > 0.0 or from_sprint > 0.0:
 			start_move("rip")
 		else:
 			start_move(CHAIN[combo])
@@ -538,7 +584,9 @@ func update_sweep(delta):
 		if since_bristles < 0.2:
 			start_sweep("sweep", 0.3, 1.0)
 			start_storm()
-		elif dodge_left > 0.0 or after_dodge > 0.0:
+		elif dodge_left > 0.0 or after_dodge > 0.0 or from_sprint > 0.0:
+			if dodge_left <= 0.0 and after_dodge <= 0.0 and velocity.length() > 60.0:
+				dodge_direction = velocity.normalized()
 			start_sweep("cyclone", 0.55, 3.0)
 		elif combo == 2 and combo_left > 0.0:
 			start_slam()
@@ -1163,7 +1211,8 @@ func update_look(delta):
 
 	# Camera leans toward your aim and movement
 	var aim := (get_global_mouse_position() - global_position) * 0.15
-	var goal := (aim + velocity * 0.1).limit_length(70.0)
+	var goal := (aim + velocity * lerpf(0.1, 0.2, get_sprint())).limit_length(lerpf(70.0, 115.0, get_sprint()))
+	Juice.pull_back = lerpf(Juice.pull_back, get_sprint(), 1.0 - exp(-5.0 * delta))
 	$Camera2D.position = $Camera2D.position.lerp(goal, 1.0 - exp(-6.0 * delta))
 
 	# Ghost trail
@@ -1172,7 +1221,7 @@ func update_look(delta):
 	if quick and ghost_wait <= 0.0:
 		ghost_wait = 0.03
 		Juice.ghost(sprite, rank_color if rank > 0 else Color.WHITE)
-	elif rank == 4 and speed > 0.5 and ghost_wait <= 0.0:
+	elif (get_sprint() >= 1.0 or (rank == 4 and speed > 0.5)) and ghost_wait <= 0.0:
 		ghost_wait = 0.07
 		Juice.ghost(sprite, rank_color)
 

@@ -22,6 +22,7 @@ var blur := 0.0            # 0 = still, 1 = you can barely see it
 var time := randf() * 10.0
 
 func _init():
+	acts = "cellar"
 	max_health = 3
 	packs = false
 	creep_speed = 85.0
@@ -80,7 +81,7 @@ func _physics_process(delta: float):
 	blur = move_toward(blur, 1.0 if act != "" else 0.0, delta * (1.4 if act != "" else 4.0))
 	if blur > 0.0:
 		var shake := Vector2(sin(time * 95.0), cos(time * 77.0)) * 7.0 * blur
-		sprite.position = rest_position + shake
+		sprite.position += shake
 		if ghost_wait <= 0.0:
 			ghost_wait = 0.05
 			Juice.ghost(sprite, Color(1, 1, 1, 1))

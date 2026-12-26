@@ -76,6 +76,13 @@ func _physics_process(delta: float):
 	else:
 		sprite.rotation = lerp_angle(sprite.rotation, clampf(speed.x * 0.0011, -0.5, 0.5), 1.0 - exp(-10.0 * delta))
 
+func bounce(amount: float):
+	# Every landing pops it off his head for a moment
+	if lift <= 0.0:
+		knock = 190.0 * amount
+		lift = 1.0
+		spin_speed = randf_range(-2.4, 2.4) * amount
+
 func drop():
 	# Its king is dead
 	fallen = true

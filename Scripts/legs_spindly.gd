@@ -21,6 +21,7 @@ const BENDS: Array[float] = [-0.8, -0.8, 0.8, 0.8]
 var legs := []
 var sheet: Texture2D
 var look_info := {}
+var acting            # enemy_acting.gd can pose the feet. Without one, they just walk
 var old_spot: Transform2D
 var new_spot: Transform2D
 @onready var body: Node2D = get_parent()
@@ -49,6 +50,8 @@ func _ready():
 			var rest := hip + Vector2.RIGHT.rotated(angle) * reach * leg_size
 			var foot := body.to_global(rest)
 			legs.append({
+				"n": i + (4 if side > 0.0 else 0),
+				"side": side,
 				"hip": hip,
 				"rest": rest,
 				"foot": foot,
@@ -67,6 +70,8 @@ func _physics_process(delta):
 	new_spot = body.global_transform
 	if delta <= 0.0:
 		return
+	if acting != null:
+		acting.sync_late()
 	var move: Vector2 = (new_spot.origin - old_spot.origin) / delta
 	if move.length() > 450.0:
 		trail(delta)
@@ -75,10 +80,15 @@ func _physics_process(delta):
 
 func trail(delta):
 	for leg in legs:
-		var goal: Vector2 = new_spot * (leg.rest as Vector2)
+		var goal: Vector2 = new_spot * get_rest(leg)
 		leg.step = 1.0
 		leg.foot = leg.foot.lerp(goal, 1.0 - exp(-25.0 * delta))
 		leg.foot = goal + (leg.foot - goal).limit_length(90.0 * leg_size)
+
+func get_rest(leg: Dictionary) -> Vector2:
+	if acting == null:
+		return leg.rest
+	return acting.foot(leg.n, leg.side, leg.rest)
 
 func walk(move: Vector2, delta: float):
 	var busy := [false, false]
@@ -88,7 +98,12 @@ func walk(move: Vector2, delta: float):
 
 	var limit := step_distance if move.length() > 20.0 else step_distance * 0.5
 	for leg in legs:
-		var goal: Vector2 = new_spot * (leg.rest as Vector2) + move * step_time * 0.5
+		# Some feet are held in a pose, and the others walk
+		if acting != null and acting.hold[leg.n] > 0.0:
+			leg.step = 1.0
+			leg.foot = leg.foot.lerp(new_spot * get_rest(leg), 1.0 - exp(-acting.hold[leg.n] * delta))
+			continue
+		var goal: Vector2 = new_spot * get_rest(leg) + move * step_time * 0.5
 		var gap: float = goal.distance_to(leg.foot)
 		var my_turn: bool = not busy[1 - leg.group]
 		var hurry := gap > 80.0 * leg_size
@@ -155,6 +170,8 @@ func draw_new(to_local_spot: Transform2D, fade: float):
 	for i: int in LegArt.ORDER:
 		var leg: Dictionary = legs[i]
 		var hip: Vector2 = leg.hip
+		if acting != null:
+			hip = acting.sway * hip
 		var foot: Vector2 = to_local_spot * (leg.foot as Vector2)
 		var full: float = leg.length / 2.0
 		var reach := foot - hip

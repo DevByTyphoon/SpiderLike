@@ -5,6 +5,7 @@ extends "res://Scripts/spitting_spider.gd"
 #   hops  = three quick hops, with a ring of venom on every landing
 #   wheel = spins on the spot and sprays in every direction
 
+const GunEffects := preload("res://Scripts/gun_effects.gd")
 const PLAN := ["gun", "hops", "gun", "wheel"]
 
 var act := ""
@@ -15,8 +16,10 @@ var shot_wait := 0.0
 var shots := 0
 var hops := 0
 var wheel_angle := 0.0
+var effects
 
 func _init():
+	acts = "rattlejaw"
 	elite = true
 	heavy = true
 	packs = false
@@ -36,6 +39,7 @@ func _ready():
 	super()
 	body_size = 1.0  # his own art is already this big
 	set_circle($CollisionShape2D, 28.0)
+	add_effects.call_deferred()
 
 func _physics_process(delta: float):
 	if dead or delta <= 0.0:
@@ -91,8 +95,17 @@ func _physics_process(delta: float):
 	flair.anger = maxf(flair.anger, 1.0 if act != "" else 0.35 * elite_phase)
 	$Body/Look/Head.scale = Vector2.ONE * (1.0 + (randf_range(0.12, 0.35) if firing else 0.0))
 	if firing:
-		sprite.position = rest_position + Vector2(randf_range(-3, 1), randf_range(-1, 1))
+		sprite.position += Vector2(randf_range(-2, 1), randf_range(-1, 1))
 	queue_redraw()
+
+func add_effects():
+	effects = GunEffects.new()
+	effects.gun = self
+	get_tree().current_scene.add_child(effects)
+
+func show_shot(both: bool):
+	if is_instance_valid(effects):
+		effects.fired(0 if shots % 2 == 0 else 1, both)
 
 func stand(delta: float):
 	velocity = velocity.move_toward(Vector2.ZERO, 2500.0 * delta)
@@ -138,6 +151,7 @@ func gun(to_player: Vector2, delta: float):
 		var angle: float = $Body.rotation + randf_range(-0.07, 0.07)
 		# Left barrel, right barrel, left barrel, right barrel
 		bullet(angle, 350.0, 9.0 if shots % 2 == 0 else -9.0)
+		show_shot(false)
 		if elite_phase == 2 and shots % 2 == 0:
 			# A second barrel, off to both sides
 			bullet($Body.rotation + 0.38, 290.0)
@@ -159,6 +173,7 @@ func wheel(delta: float):
 		shot_wait = 0.075
 		shots += 1
 		Juice.fire_ring(global_position, 4 if elite_phase == 1 else 6, 215.0, 3, wheel_angle, 0.0, 6.0, 34.0)
+		show_shot(true)
 		if shots % 2 == 0:
 			Juice.play("swing", 1.7, -12.0)
 	if act_left <= 0.0:

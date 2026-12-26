@@ -4,6 +4,7 @@ extends Node2D
 
 const Pixels := preload("res://Scripts/pixels.gd")
 const Cocoon := preload("res://Scripts/cocoon.gd")
+const DenArt := preload("res://Scripts/den_art.gd")
 
 const WALL := 80.0
 const DOOR := 200.0
@@ -39,10 +40,12 @@ var cell: Dictionary
 var size := Vector2(1500, 1000)
 var half := Vector2(750, 500)
 var theme: Dictionary
+var art               # den_art.gd, if this theme has a sheet of pixel art yet
 var room_seed := 0
 var time := 0.0
 var shadows: Node2D
 var arrows: Node2D
+var life: Node2D
 var mushrooms: Array[Vector2] = []
 
 var doors := {}       # which side -> the room on the other side
@@ -58,8 +61,12 @@ func build(new_cell: Dictionary, floor_number: int, new_doors: Dictionary):
 	doors = new_doors
 	size = cell.size
 	half = size / 2.0
-	theme = THEMES[(floor_number - 1) % THEMES.size()]
+	theme = THEMES[(floor_number - 1) % THEMES.size()].duplicate()
 	room_seed = cell.seed
+	if DenArt.has_art(theme.name):
+		art = DenArt.new(self, theme.name)
+		for shade in ["low", "mid", "high", "wall"]:
+			theme[shade] = art.look[shade]
 	player = get_tree().get_first_node_in_group("player")
 	RenderingServer.set_default_clear_color(theme.wall.darkened(1.0 - DARKNESS))
 	place_boulders()
@@ -67,6 +74,8 @@ func build(new_cell: Dictionary, floor_number: int, new_doors: Dictionary):
 
 	# Things added first are drawn first, so this goes from the floor up
 	make_darkness()
+	if art:
+		add_painter("Outside", art.paint_outside)
 	make_ground()
 	add_painter("Details", paint_details)
 	if cell.type == "boss":
@@ -83,6 +92,10 @@ func build(new_cell: Dictionary, floor_number: int, new_doors: Dictionary):
 	make_cocoons()
 	make_mushrooms()
 	make_motes()
+	if art:
+		art.add_flies()
+		life = add_painter("Life", art.paint_life)
+		life.material = Juice.bright
 	if cell.type == "shop":
 		add_painter("Shopkeeper", paint_shopkeeper)
 		add_child(light(Color("ffcf7a"), 2.4, 0.7, Vector2(0, -140)))
@@ -94,6 +107,8 @@ func _process(delta):
 	shadows.queue_redraw()
 	if arrows:
 		arrows.queue_redraw()
+	if life:
+		life.queue_redraw()
 	if cell.type == "shop":
 		$Shopkeeper.queue_redraw()
 	if cell.type == "boss":
@@ -260,7 +275,10 @@ func make_mushrooms():
 		if not is_clear(spot, 20.0) or mushrooms.size() >= 7:
 			continue
 		mushrooms.append(spot)
-		add_child(light(theme.glow, 1.7, 0.6, spot))
+		if art:
+			add_child(light(art.look.lamp, 1.7, 0.4, spot))
+		else:
+			add_child(light(theme.glow, 1.7, 0.6, spot))
 	add_painter("Mushrooms", paint_mushrooms).material = Juice.bright
 
 # --- FLOOR ---
@@ -271,6 +289,9 @@ func make_darkness():
 	add_child(shade)
 
 func make_ground():
+	if art:
+		add_child(art.make_ground())
+		return
 	# One pixel here is two units in the world, the same as the sprites
 	var pixels := Vector2i(size / 2.0)
 	var big := FastNoiseLite.new()
@@ -318,6 +339,9 @@ void fragment() {
 	add_child(ground)
 
 func paint_details(node: Node2D):
+	if art:
+		art.paint_details(node)
+		return
 	var random := new_random(10)
 	var rim: Color = theme.rim
 	var low: Color = theme.low
@@ -344,6 +368,9 @@ func paint_details(node: Node2D):
 			node.draw_line(spot, top, rim.darkened(0.2), 2.0)
 
 func paint_boulders(node: Node2D):
+	if art:
+		art.paint_boulders(node)
+		return
 	var random := new_random(75)
 	var wall: Color = theme.wall
 	var rim: Color = theme.rim
@@ -366,6 +393,9 @@ func paint_boulders(node: Node2D):
 		node.draw_circle(spot - Vector2(0.25, 0.36) * radius, radius * 0.24, wall.lightened(0.24))
 
 func paint_sticky(node: Node2D):
+	if art:
+		art.paint_sticky(node)
+		return
 	var random := new_random(85)
 	for patch in sticky:
 		var spot: Vector2 = patch[0]
@@ -383,13 +413,16 @@ func paint_sticky(node: Node2D):
 
 func paint_pit(node: Node2D):
 	# The way down. One day, something big will be guarding this
-	var random := new_random(95)
-	for i in 22:
-		var angle := TAU * i / 22.0
-		node.draw_circle(Vector2(cos(angle), sin(angle)) * random.randf_range(84.0, 96.0), random.randf_range(12.0, 22.0), theme.rim.darkened(random.randf_range(0.3, 0.5)))
-	node.draw_circle(Vector2.ZERO, 82.0, theme.wall)
-	for i in 5:
-		node.draw_circle(Vector2(0, 3.0 * i), 72.0 - i * 13.0, theme.wall.darkened(0.25 + i * 0.17))
+	if art:
+		art.put(node, "pit", Vector2.ZERO)
+	else:
+		var random := new_random(95)
+		for i in 22:
+			var angle := TAU * i / 22.0
+			node.draw_circle(Vector2(cos(angle), sin(angle)) * random.randf_range(84.0, 96.0), random.randf_range(12.0, 22.0), theme.rim.darkened(random.randf_range(0.3, 0.5)))
+		node.draw_circle(Vector2.ZERO, 82.0, theme.wall)
+		for i in 5:
+			node.draw_circle(Vector2(0, 3.0 * i), 72.0 - i * 13.0, theme.wall.darkened(0.25 + i * 0.17))
 	for i in 3:
 		var pulse := fmod(time * 0.5 + i / 3.0, 1.0)
 		node.draw_arc(Vector2.ZERO, 110.0 - 80.0 * pulse, 0.0, TAU, 36, Color(theme.glow, 0.5 * sin(PI * pulse)), 3.0)
@@ -417,6 +450,9 @@ func paint_shadows(node: Node2D):
 # --- WALLS ---
 
 func paint_walls(node: Node2D):
+	if art:
+		art.paint_walls(node)
+		return
 	var random := new_random(20)
 	var wall: Color = theme.wall
 	var rim: Color = theme.rim
@@ -455,6 +491,9 @@ func paint_walls(node: Node2D):
 	node.draw_set_transform(Vector2.ZERO)
 
 func paint_webs(node: Node2D):
+	if art:
+		art.paint_webs(node)
+		return
 	var random := new_random(30)
 	var silk := Color(1, 1, 1, 0.2)
 	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
@@ -557,6 +596,9 @@ func paint_door(node: Node2D, tone: Color, extra: int):
 	var random := new_random(40 + extra)
 	var tall := DOOR / 2.0
 	var silk := CREAM.lerp(tone, 0.55)
+	if art:
+		art.put(node, "door", Vector2.ZERO, Vector2.ONE, silk)
+		return
 	node.draw_rect(Rect2(-36, -tall, 72, DOOR), Color(silk.darkened(0.6), 0.55))
 	for i in 11:
 		var points := PackedVector2Array([
@@ -630,6 +672,9 @@ func paint_shopkeeper(node: Node2D):
 			node.draw_rect(Rect2(here + Vector2(6.0 * side - 2.0, 12), Vector2(3, 3)), Color.WHITE)
 
 func paint_mushrooms(node: Node2D):
+	if art:
+		art.paint_mushrooms(node)
+		return
 	var random := new_random(60)
 	var glow: Color = theme.glow
 	for spot in mushrooms:
@@ -680,6 +725,9 @@ func dig_hole(spot: Vector2):
 	tween.tween_property(hole, "scale", Vector2.ONE, 0.5)
 
 func paint_hole(node: Node2D, hole_seed: int):
+	if art:
+		art.put(node, "hole%d" % (hole_seed % 2), Vector2.ZERO)
+		return
 	var random := RandomNumberGenerator.new()
 	random.seed = hole_seed
 	for i in 12:

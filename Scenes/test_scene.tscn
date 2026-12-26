@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://8n2335qqixad"]
 
-[ext_resource type="PackedScene" path="res://Scenes/cellar_spider.tscn" id="2_r5l72"]
+[ext_resource type="PackedScene" uid="uid://c2tv4rgbvtcap" path="res://Scenes/elite_trapdoor.tscn" id="2_r5l72"]
 [ext_resource type="PackedScene" uid="uid://hvrga87r4mmu" path="res://Scenes/Player.tscn" id="2_sasra"]
 
 [node name="Test Scene" type="Node" unique_id=572178593]
@@ -10,4 +10,4 @@ position = Vector2(2, 143)
 charge_time = 0.6
 charged_damage = 3
 
-[node name="CellarSpider" parent="." unique_id=283265517 instance=ExtResource("2_r5l72")]
+[node name="EliteTrapdoor" parent="." unique_id=1794865299 instance=ExtResource("2_r5l72")]

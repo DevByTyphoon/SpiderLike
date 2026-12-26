@@ -11,6 +11,7 @@ var breathes := true
 var anger := 0.0
 var head_turn := 0.0   # acting.gd uses these two
 var tail := 0.0
+var swell := 1.0
 
 var sway := 0.0
 var sway_speed := 0.0
@@ -57,7 +58,7 @@ func _physics_process(delta: float):
 	drag = lerpf(drag, clampf(-local.x * 0.004, -1.8, 1.8), 1.0 - exp(-14.0 * delta))
 	abdomen.position.x = drag
 	if breathes:
-		abdomen.scale = Vector2.ONE * (1.0 + sin(time * 3.5) * 0.035)
+		abdomen.scale = Vector2.ONE * (1.0 + sin(time * 3.5) * 0.035) * maxf(swell, 0.3)
 	queue_redraw()
 
 func _draw():

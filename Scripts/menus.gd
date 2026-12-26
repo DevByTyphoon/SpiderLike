@@ -15,6 +15,7 @@ const BASICS := [
 	["Hold LMB", "Lunge", "Let go on gold for a Perfect"],
 	["RMB", "Sweep", "Stuns, and cuts through bullets"],
 	["Shift", "Dodge", "Go through attacks for style"],
+	["Hold Shift", "Sprint", "Run fast, then attack"],
 	["Q", "Web", "Yanks an enemy. Hold to aim"],
 	["F", "Bristles", "Shotgun blast. Hold to aim"],
 	["Space", "Counter", "Block a hit, send bullets back"],
@@ -250,10 +251,10 @@ func show_moves():
 func add_column(title: String, rows: Array, x: float):
 	add_text(title, Rect2(x, 46, 300, 20), 14, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
 	for i in rows.size():
-		var y := 70.0 + i * 23.5
+		var y := 68.0 + i * 21.4
 		add_text(rows[i][0], Rect2(x, y, 92, 16), 10, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 		add_text(rows[i][1], Rect2(x + 96, y - 2, 200, 16), 12, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
-		add_text(rows[i][2], Rect2(x + 96, y + 11, 210, 14), 9, DIM, HORIZONTAL_ALIGNMENT_LEFT)
+		add_text(rows[i][2], Rect2(x + 96, y + 10, 210, 12), 8, DIM, HORIZONTAL_ALIGNMENT_LEFT)
 
 func show_settings():
 	remember_page()

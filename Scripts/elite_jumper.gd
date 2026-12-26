@@ -13,8 +13,10 @@ var attack_wait := 1.0
 var chain := 0
 var shadowing := false
 var planned := false
+var crown
 
 func _init():
+	acts = "regius"
 	elite = true
 	heavy = true
 	packs = false
@@ -42,7 +44,7 @@ func _ready():
 	put_on_crown.call_deferred()
 
 func put_on_crown():
-	var crown := Crown.new()
+	crown = Crown.new()
 	crown.wearer = self
 	get_tree().current_scene.add_child(crown)
 
@@ -129,8 +131,12 @@ func send_shadows():
 		shadow.wait = lock_time
 		shadow.leap_time = leap_time
 		shadow.radius = 58.0
-		shadow.look = sprite.duplicate() as Node2D
-		shadow.look.scale = rest_scale * body_size
+		shadow.sprite = sprite.duplicate() as Node2D
+		shadow.legs = $Body/Legs.duplicate()
+		shadow.rest_scale = rest_scale
+		shadow.rest_position = rest_position
+		shadow.rest_rotation = rest_rotation
+		shadow.peel = Vector2.RIGHT.rotated(turn + TAU * i / count) * 46.0
 		get_tree().current_scene.add_child(shadow)
 		Juice.landing_mark(shadow.to, 58.0, lock_time + leap_time)
 
@@ -140,7 +146,9 @@ func land():
 	Juice.land(global_position)
 	Juice.shake(0.35)
 	Juice.play("slam", 1.35, -6.0)
-	sprite.scale = rest_scale * Vector2(0.7, 1.4)
+	sprite.scale = rest_scale * Vector2(0.62, 1.5)
+	if is_instance_valid(crown):
+		crown.bounce(1.0 if chain > 0 else 1.6)
 	var away: Vector2 = player.global_position - global_position
 	if away.length() < land_radius and player.height <= 0.0:
 		player.take_hit(1, away.normalized() * 650.0)

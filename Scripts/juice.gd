@@ -78,6 +78,7 @@ var last_played := {}
 var decals := []
 var corpses := []
 var last_kill := Vector2.ZERO
+var pull_back := 0.0   # the camera backs up a little while you sprint
 var bright := CanvasItemMaterial.new()
 
 const SAVE_FILE := "user://spiderlike.cfg"
@@ -171,7 +172,7 @@ func update_camera(delta):
 		base_zoom = camera.zoom
 	var strength: float = shake_amount * shake_amount * 16.0 * settings.shake
 	camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * strength
-	camera.zoom = base_zoom * (1.0 + punch * 0.06)
+	camera.zoom = base_zoom * (1.0 + punch * 0.06) * (1.0 - pull_back * 0.05)
 
 func shake(amount: float):
 	shake_amount = minf(shake_amount + amount, 1.0)
@@ -535,6 +536,16 @@ func corpse(body: Node2D, push: Vector2, leg_color: Color, dark: Color, big := 1
 		var oldest = corpses.pop_front()
 		if is_instance_valid(oldest):
 			oldest.queue_free()
+
+	# Flips onto its back, and the legs kick a few times before they fold in
+	var flip := look.create_tween()
+	flip.tween_property(look, "scale:y", -big, 0.22).set_trans(Tween.TRANS_SINE)
+	curled.scale *= 1.7
+	var fold := curled.create_tween()
+	for i in 4:
+		fold.tween_property(curled, "rotation", 0.22 if i % 2 == 0 else -0.22, 0.06)
+	fold.parallel().tween_property(curled, "scale", Vector2.ONE * big / 1.4, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	fold.tween_property(curled, "rotation", 0.0, 0.1)
 
 	var landing := remains.position + push.limit_length(700.0) * 0.16
 	var room = get_room()

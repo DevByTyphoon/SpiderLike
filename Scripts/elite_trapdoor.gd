@@ -13,6 +13,8 @@ const RUSH_SPEED := 760.0
 
 var act := ""
 var act_left := 0.0
+var knocks := 0
+const KNOCKS := [0.61, 0.43]   # when each knock lands, counting down
 var attacks := 0
 var chaining := false
 var bursts := 0
@@ -24,6 +26,8 @@ var shots := 0
 var drop_left := 0.0
 
 func _init():
+	acts = "landlord"
+	door_size = 1.45
 	elite = true
 	heavy = true
 	packs = false
@@ -85,6 +89,13 @@ func roam(delta: float):
 			rush(delta)
 		"stomp":
 			stand(delta)
+			# Knock, knock
+			if act_left <= KNOCKS[mini(knocks, 1)] and knocks < 2:
+				knocks += 1
+				var knuckle: Vector2 = $Body.to_global(Vector2(82, 20))
+				Juice.ring(knuckle, 34.0, Color("ffd24a"))
+				Juice.play("slam", 1.9, -9.0)
+				Juice.shake(0.2)
 			if act_left <= 0.0:
 				evict()
 		"dirt":
@@ -112,9 +123,8 @@ func start_attack():
 			start_rush(0.6)
 		"eviction":
 			act = "stomp"
-			act_left = 0.4
-			Juice.play("kill", 0.6, -4.0)
-			Juice.ring(global_position, 90.0, Color("ffd24a"))
+			act_left = 0.8
+			knocks = 0
 		"dirt":
 			act = "dirt"
 			act_left = 1.25 if elite_phase == 1 else 1.85
@@ -212,6 +222,7 @@ func dive():
 	change_state(State.CREEP, 0.0)
 	home = global_position
 	run_left = 1.0
+	start_digging()
 	digging = 0.26
 
 func burst_out():
