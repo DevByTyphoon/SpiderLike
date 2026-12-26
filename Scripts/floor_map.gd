@@ -4,7 +4,7 @@ extends CanvasLayer
 const Pixels := preload("res://Scripts/pixels.gd")
 const COLORS := {
 	"start": Color("e8dcc0"), "fight": Color("a89a90"), "item": Color("ffd24a"),
-	"shop": Color("60d8c8"), "boss": Color("ff4030"),
+	"shop": Color("60d8c8"), "boss": Color("ff4030"), "elite": Color("c070ff"),
 }
 
 var run
@@ -59,6 +59,6 @@ func paint_rooms(middle: Vector2, zoom: float, far: int):
 		art.draw_rect(box, color if cell.visited else color.darkened(0.55))
 		if spot == run.here:
 			art.draw_rect(box.grow(1.0 + zoom), Color(1, 1, 1, 0.6 + 0.4 * sin(time * 6.0)), false, 1.0 + zoom * 0.5)
-		if zoom > 2.0 and cell.type in ["item", "shop", "boss"]:
-			var icon: String = {"item": "star", "shop": "web", "boss": "skull"}[cell.type]
+		if zoom > 2.0 and cell.type in ["item", "shop", "boss", "elite"]:
+			var icon: String = {"item": "star", "shop": "web", "boss": "skull", "elite": "claw"}[cell.type]
 			Pixels.draw_icon(art, icon, center - Vector2(8, 8), 2.0, Color.WHITE)

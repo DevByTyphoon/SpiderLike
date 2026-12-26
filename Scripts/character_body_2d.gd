@@ -1,6 +1,8 @@
 extends CharacterBody2D
 
 const Flair := preload("res://Scripts/flair.gd")
+const Acting := preload("res://Scripts/acting.gd")
+const Jaws := preload("res://Scripts/jaws.gd")
 const EYE_SHINE := Color("c8ffd8")
 const GOLD := Color("ffd24a")
 
@@ -62,6 +64,13 @@ func _ready():
 	$Body.add_child(flair)
 	$Body/BiteArea/CollisionShape2D.shape.radius = 24.0
 	flair.setup(sprite, [Vector2(13.5, -2.5), Vector2(13.5, 2.5)], EYE_SHINE, false)
+	acting = Acting.new(self)
+	$Body/Legs.acting = acting
+	var jaws := Jaws.new()
+	jaws.acting = acting
+	jaws.look = sprite
+	jaws.rest_scale = rest_scale
+	$Body.add_child(jaws)
 	make_feet()
 
 # --- FOOTSTEPS ---
@@ -345,6 +354,7 @@ func update_bite(delta):
 				$Body/Fangs.blood = 1.0
 				get_tree().call_group("style", "on_move", move)
 				get_tree().call_group("items", "on_hit", body)
+				acting.on_bite_hit(move)
 				if move in ["charge", "zip"]:
 					Juice.play("bite", 0.75, 2.0)
 					on_lunge_hit()
@@ -605,9 +615,10 @@ func update_slam(delta):
 		if slam_left <= 0.0:
 			height = 0.0
 			land_slam()
-	$Body.position = Vector2(0, -height)
-	$Body.scale = Vector2.ONE * body_size * (1.0 + 0.5 * height / leap_high)
-	$Body.z_index = 2 if height > 10.0 else 0
+	# acting.gd rolls him over in the air
+	$Body.position = Vector2(0, -height - acting.hop)
+	$Body.scale = Vector2(1.0, acting.flip) * body_size * (1.0 + 0.5 * height / leap_high)
+	$Body.z_index = 2 if height + acting.hop > 10.0 else 0
 	# A Slam goes over boulders
 	collision_mask = 1 if slam_left > 0.0 else 1 | 4
 
@@ -1021,6 +1032,7 @@ func riposte():
 	Juice.ring(global_position, 130.0, GOLD)
 	get_tree().call_group("style", "on_move", "counter")
 	get_tree().call_group("items", "on_perfect")
+	acting.on_riposte()
 	hit_around(210.0, bite_damage + 2 + extra(), 1.4, "")
 
 # --- STYLE POWERS ---
@@ -1095,8 +1107,11 @@ var twist := 0.0
 var twist_speed := 0.0
 var kick := 0.0
 var kick_speed := 0.0
+var acting
+var size_speed := Vector2.ZERO
 
 func update_look(delta):
+	acting.update(delta)
 	# Two springs. An attack shoves them, and they swing back by themselves
 	twist_speed += (-twist * 420.0 - twist_speed * 22.0) * delta
 	twist += twist_speed * delta
@@ -1114,14 +1129,19 @@ func update_look(delta):
 		shape = stretch_along(dodge_direction, 0.4)
 	elif amount > 0.0:
 		shape = Vector2.ONE.lerp(Vector2(0.7, 1.25), amount)
-	sprite.scale = sprite.scale.lerp(rest_scale * shape, 1.0 - exp(-20.0 * delta))
+	# This one's a spring too. Anything that sets his scale gives it a shove
+	shape *= acting.size
+	shape += Vector2(0.035, -0.03) * sin(step_time * 70.0) * speed
+	size_speed += ((rest_scale * shape - sprite.scale) * 460.0 - size_speed * 29.0) * delta
+	sprite.scale += size_speed * delta
 
 	# Scuttle and tremble
 	step_time += delta * speed
-	sprite.rotation = rest_rotation + spin + twist + sin(step_time * 35.0) * 0.04 * speed
+	sprite.rotation = rest_rotation + spin + twist + acting.turn + sin(step_time * 35.0) * 0.07 * speed
 	var tremble := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * amount * 2.5
 	var bounce := sin(step_time * 35.0 * 2.0) * 1.2 * speed
-	sprite.position = rest_position + tremble + Vector2(kick + bounce, 0)
+	sprite.position = rest_position + tremble + Vector2(kick + bounce, 0) + acting.move
+	acting.sync(sprite, rest_scale, spin)
 
 	# Color
 	if recover_left > 0.0:
@@ -1168,6 +1188,8 @@ var drip_wait := 0.0
 func update_flair(delta):
 	var amount := get_charge() if charging else 0.0
 	flair.anger = maxf(amount, rank * 0.15)
+	flair.head_turn = acting.head
+	flair.tail = acting.tail
 	flair.shine = EYE_SHINE.lerp(rank_color, minf(rank * 0.35, 1.0))
 
 	# Embers rise off you at the top two ranks
@@ -1199,6 +1221,10 @@ func update_flair(delta):
 	if health == 1 and drip_wait <= 0.0 and velocity.length() > 20.0:
 		drip_wait = 0.2
 		Juice.drip(global_position, Color("a02830"))
+
+func on_rank_up(new_rank: int):
+	# style.gd calls this
+	acting.rank_up(new_rank)
 
 # --- HEALTH ---
 

@@ -1,16 +1,17 @@
 extends "res://Scripts/jumping_spider.gd"
-# Waits under a lid of dirt and silk. Walk past and it bursts out.
-# If it misses, it's stuck in the open until it can dig back in.
+# Waits under a lid of dirt and silk, and bursts out when you walk past.
+# Then it stays up and fights: a couple of lunges and some thrown dirt.
+# After that it dives, and comes up again somewhere near you.
 #
-# State.CREEP  = hiding while buried, or running to a new burrow when it isn't
+# State.CREEP  = hiding while buried, circling you while roaming, or going home
 # State.CROUCH = the lid is rattling, get away
 # State.LEAP   = bursting out
 # State.REST   = worn out, hit it
 
 @export var trip_range := 125.0   # how close you can get before it wakes up
-@export var patience := 4.0       # seconds before it tunnels closer to you
-@export var tunnel_speed := 290.0
-@export var dig_time := 0.55
+@export var patience := 1.1       # seconds before it tunnels closer to you
+@export var tunnel_speed := 360.0
+@export var dig_time := 0.4
 @export var caught_stun := 1.3    # how long it's stunned if you dig it up first
 
 const BURST_RADIUS := 50.0
@@ -26,18 +27,24 @@ var tunnel_to := Vector2.ZERO
 var dust_wait := 0.0
 var home := Vector2.ZERO
 var run_left := 0.0
+
+var roaming := false
+var attacks_left := 0    # how many more before it goes back under
+var attack_wait := 0.0
+var throw_left := 0.0
+var side := 1.0 if randf() < 0.5 else -1.0
 var digging := 0.0
 
 func _init():
 	max_health = 4
-	creep_speed = 230.0
+	creep_speed = 215.0
 	crouch_time = 0.5
 	lock_time = 0.22
 	leap_time = 0.27
 	leap_far = 230.0
 	leap_high = 46.0
 	land_radius = 50.0
-	rest_time = 1.3
+	rest_time = 0.7
 	extra_leaps = 0
 	packs = false
 	normal_color = Color("c8763c")
@@ -50,7 +57,8 @@ func _ready():
 	buried = true
 	$Body.hide()
 	arming = 0.8
-	wait_left = patience * randf_range(0.8, 1.6)
+	# The first ambush is the patient one
+	wait_left = randf_range(1.5, 3.0)
 
 func _physics_process(delta):
 	if dead or delta <= 0.0:
@@ -68,11 +76,15 @@ func _physics_process(delta):
 
 	match state:
 		State.CREEP:
-			run_home(delta)
+			if roaming:
+				roam(delta)
+			else:
+				run_home(delta)
 		State.CROUCH:
-			# Only champions get here. They leap a second time
 			velocity = velocity.move_toward(Vector2.ZERO, 2500.0 * delta)
-			if not planned:
+			if state_left > lock_time:
+				face(player.global_position - global_position, delta)
+			elif not planned:
 				planned = true
 				plan_leap()
 			if state_left <= 0.0:
@@ -82,7 +94,7 @@ func _physics_process(delta):
 		State.REST:
 			velocity = velocity.move_toward(Vector2.ZERO, 2500.0 * delta)
 			if state_left <= 0.0:
-				find_home()
+				after_rest()
 
 	move_and_slide()
 	update_look(delta)
@@ -146,6 +158,7 @@ func burst_out():
 
 func unbury():
 	buried = false
+	attacks_left = randi_range(2, 3)
 	tunnel_left = 0.0
 	digging = 0.0
 	$Body.show()
@@ -199,6 +212,62 @@ func settle():
 		lid.position = global_position
 
 # --- OUT IN THE OPEN ---
+
+func after_rest():
+	if attacks_left <= 0:
+		roaming = false
+		find_home()
+		return
+	change_state(State.CREEP, 0.0)
+	roaming = true
+	attack_wait = randf_range(0.35, 0.8)
+
+func circle_player(to_player: Vector2, delta: float):
+	face(to_player, delta)
+	var toward := to_player.normalized()
+	var goal := toward.orthogonal() * side * 0.9
+	if to_player.length() > 230.0:
+		goal += toward
+	elif to_player.length() < 140.0:
+		goal -= toward
+	goal = (goal + spread_out() * 0.6).limit_length(1.0)
+	velocity = velocity.move_toward(goal * creep_speed, 1700.0 * delta)
+
+func roam(delta: float):
+	var to_player := player.global_position - global_position
+	if throw_left > 0.0:
+		# Digs its jaws in, then flings dirt at you
+		throw_left -= delta
+		velocity = velocity.move_toward(Vector2.ZERO, 2500.0 * delta)
+		face(to_player, delta)
+		if throw_left <= 0.0:
+			throw_dirt([5, 7, 9][clampi(int(Juice.settings.difficulty), 0, 2)], 0.6, 245.0)
+			change_state(State.REST, rest_time * 0.7)
+		return
+	circle_player(to_player, delta)
+	attack_wait -= delta
+	if attack_wait > 0.0:
+		return
+	attacks_left -= 1
+	side = -side
+	if to_player.length() < 260.0 and randf() < 0.65:
+		planned = false
+		leaps_left = extra_leaps
+		change_state(State.CROUCH, crouch_time * 0.9)
+	else:
+		throw_left = 0.4
+		sprite.scale = rest_scale * Vector2(0.75, 1.3)
+
+func throw_dirt(count: int, wide: float, pace: float):
+	var aim: float = $Body.rotation
+	for i in count:
+		var way := Vector2.RIGHT.rotated(aim + lerpf(-wide, wide, i / (count - 1.0)))
+		Juice.fire(global_position + way * 36.0, way * pace, 0, 0.0, 5.0)
+	var forward := Vector2.RIGHT.rotated(aim)
+	velocity = -forward * 200.0
+	sprite.scale = rest_scale * Vector2(1.4, 0.75)
+	Juice.play("swing", 0.7)
+	Juice.burst(global_position + forward * 30.0, forward, 12, Color.LIGHT_GRAY, 40.0, 0.9)
 
 func leap():
 	leap_from = global_position
@@ -271,6 +340,8 @@ func run_home(delta):
 
 func bury():
 	buried = true
+	roaming = false
+	throw_left = 0.0
 	$Body.hide()
 	change_state(State.CREEP, 0.0)
 	settle()
@@ -286,6 +357,7 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 		unbury()
 		amount *= 2
 	digging = 0.0
+	throw_left = 0.0
 	super.take_damage(amount, push, charge)
 	if caught and not dead:
 		change_state(State.REST, caught_stun)

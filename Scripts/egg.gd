@@ -78,6 +78,7 @@ func speed_factor() -> float:
 func lay():
 	kills = 0
 	hatch_left = hatch_time
+	player.acting.start("egg")
 	Juice.play("hit", 0.5)
 	Juice.shake(0.3)
 

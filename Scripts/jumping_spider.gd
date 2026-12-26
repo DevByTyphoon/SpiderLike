@@ -43,6 +43,14 @@ var champion := false
 var resist := 1.0
 var packs := true  # joins in on pack attacks
 var pack_offset := Vector2.ZERO
+# Mini bosses. They can't be stunned or interrupted until their guard breaks
+var elite := false
+var elite_full := 1
+var elite_guard := 4
+var elite_cracks := 0
+var elite_phase := 1     # 2 once they're below half health
+var elite_broken := false
+
 # Big enemies change these
 var heavy := false       # webs pull you to it, not it to you
 var girth := 0.0         # extra size, for things that hit by distance
@@ -77,6 +85,7 @@ func _ready():
 	$Body.add_child(flair)
 	flair.setup(sprite, eye_spots, eye_shine, true)
 	$Body.scale = Vector2(0.15, 0.15)
+	elite_full = max_health
 	creep_speed *= randf_range(0.88, 1.12)
 
 	# Champions are big, tough, glow, and drop a pile of webs
@@ -105,6 +114,17 @@ func set_circle(shape: CollisionShape2D, radius: float):
 	circle.radius = radius
 	shape.shape = circle
 	shape.position = Vector2.ZERO
+
+func wear(picture: String) -> bool:
+	# Puts on its own art, if it's been drawn yet
+	var found := true
+	for part: String in ["Abdomen", "Head"]:
+		var file := "%s %s.png" % [picture, part]
+		if ResourceLoader.exists(file):
+			sprite.get_node(part).texture = load(file)
+		else:
+			found = false
+	return found
 
 func set_tint(color: Color, amount: float):
 	sprite.material.set_shader_parameter("tint", color)
@@ -186,6 +206,8 @@ func _physics_process(delta):
 
 func change_state(new_state: State, time: float):
 	state = new_state
+	if new_state != State.REST:
+		elite_broken = false
 	state_left = time
 	collision_mask = 1 if state == State.LEAP else 7
 	if state != State.LEAP and is_instance_valid(marker):
@@ -283,6 +305,9 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 	if dead:
 		return
 	health -= amount
+	if elite and health > 0:
+		take_elite_hit(push, charge)
+		return
 
 	# Quick bites and needles can't stop an attack that already started.
 	# Crunches, spins, slams, lunges, and webs still can
@@ -363,6 +388,45 @@ func splash_bullets():
 		count = 16
 	Juice.fire_ring(global_position, count, 165.0, 1, randf() * TAU, 0.0, 2.4)
 
+# --- MINI BOSSES ---
+
+func take_elite_hit(push: Vector2, charge: float):
+	var hard := push.length() >= 500.0 or charge >= 0.2
+	flash_left = 0.08
+	set_tint(Color.WHITE, 0.85)
+	Juice.play("enemy_hit", 0.8 if hard else 1.0)
+	Juice.burst(global_position, -push.normalized(), 14 if hard else 6, normal_color, 35.0, 1.1)
+	Juice.shake(0.35 if hard else 0.15)
+	Juice.freeze(0.05)
+	if elite_phase == 1 and health <= elite_full / 2.0:
+		elite_phase = 2
+		Juice.ring(global_position, 260.0, normal_color)
+		Juice.shake(0.8)
+		Juice.play("kill", 0.5)
+	if hard and not elite_broken:
+		elite_cracks += 1
+		if elite_cracks >= elite_guard:
+			break_elite()
+
+func break_elite():
+	elite_cracks = 0
+	elite_guard += 1
+	close_fangs()
+	change_state(State.REST, 1.9)
+	elite_broken = true
+	Juice.wipe_bullets(global_position, 420.0)
+	Juice.ring(global_position, 180.0, Color("ffd24a"))
+	Juice.shake(0.8)
+	Juice.freeze(0.12)
+	Juice.play("kill", 0.6)
+
+func get_bar() -> Dictionary:
+	# What boss_bar.gd shows
+	return {
+		"left": float(health) / elite_full, "color": normal_color, "notches": [0.5],
+		"guard": elite_guard, "whole": 0 if elite_broken else elite_guard - elite_cracks,
+	}
+
 # --- STAYING IN THE FIGHT ---
 
 func is_committed() -> bool:
@@ -370,7 +434,7 @@ func is_committed() -> bool:
 
 func daze(seconds: float):
 	# A stun from one of your moves
-	if dead:
+	if dead or elite:
 		return
 	if state != State.REST:
 		change_state(State.REST, 0.0)
@@ -388,6 +452,9 @@ func join_pack(delay: float, offset: Vector2):
 
 func stun(seconds: float):
 	if dead:
+		return
+	if elite:
+		break_elite()
 		return
 	close_fangs()
 	change_state(State.REST, seconds)

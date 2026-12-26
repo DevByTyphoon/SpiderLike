@@ -9,6 +9,8 @@ var eyes := []
 var shine := Color.WHITE
 var breathes := true
 var anger := 0.0
+var head_turn := 0.0   # acting.gd uses these two
+var tail := 0.0
 
 var sway := 0.0
 var sway_speed := 0.0
@@ -48,8 +50,8 @@ func _physics_process(delta: float):
 	var target := clampf(-turn * 0.045 - local.y * 0.0006, -0.6, 0.6)
 	sway_speed += ((target - sway) * 260.0 - sway_speed * 16.0) * delta
 	sway += sway_speed * delta
-	abdomen.rotation = sway
-	head.rotation = -sway * 0.2
+	abdomen.rotation = sway + tail
+	head.rotation = -sway * 0.2 + head_turn
 
 	# It also gets left behind a little when the body speeds up
 	drag = lerpf(drag, clampf(-local.x * 0.004, -1.8, 1.8), 1.0 - exp(-14.0 * delta))

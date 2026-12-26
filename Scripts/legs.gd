@@ -4,7 +4,7 @@ const LegArt := preload("res://Scripts/leg_art.gd")
 
 # Untick this to go back to the simple legs. The settings below it are for those
 @export var new_legs := true
-@export_enum("Wolf", "Jumper", "Spitter", "Trapdoor", "Goliath") var style: String = "Wolf"
+@export_enum("Wolf", "Jumper", "Spitter", "Trapdoor", "Goliath", "Regius", "Landlord", "Hive", "Wheel") var style: String = "Wolf"
 
 @export var step_time := 0.13
 @export var leg_color := Color("8a5418")
@@ -25,6 +25,7 @@ var bends: Array[float] = [1.0, -0.35, 0.35, -1.0]
 var legs := []
 var sheet: Texture2D
 var look_info := {}
+var acting            # acting.gd can pose the feet. Without one, they just walk
 var whirl := 1.0
 var spin := 0.0
 var stretch := 0.0
@@ -50,6 +51,8 @@ func _ready():
 			var rest := hip + Vector2.RIGHT.rotated(angle) * reaches[i] * leg_size
 			var foot := body.to_global(rest)
 			legs.append({
+				"n": i + (4 if side > 0.0 else 0),
+				"side": side,
 				"hip": hip,
 				"rest": rest,
 				"foot": foot,
@@ -111,10 +114,15 @@ func _physics_process(delta):
 
 func trail(delta):
 	for leg in legs:
-		var goal: Vector2 = new_spot * (leg.rest as Vector2)
+		var goal: Vector2 = new_spot * get_rest(leg)
 		leg.step = 1.0
 		leg.foot = leg.foot.lerp(goal, 1.0 - exp(-30.0 * delta))
 		leg.foot = goal + (leg.foot - goal).limit_length(50.0 * leg_size)
+
+func get_rest(leg: Dictionary) -> Vector2:
+	if acting == null:
+		return leg.rest
+	return acting.foot(leg.n, leg.side, leg.rest)
 
 func walk(move: Vector2, delta: float):
 	var busy := [false, false]
@@ -124,7 +132,12 @@ func walk(move: Vector2, delta: float):
 
 	var limit := step_distance if move.length() > 20.0 else step_distance * 0.4
 	for leg in legs:
-		var goal: Vector2 = new_spot * (leg.rest as Vector2) + move * step_time * 0.5
+		# Some feet are held in a pose, and the others walk
+		if acting != null and acting.hold[leg.n] > 0.0:
+			leg.step = 1.0
+			leg.foot = leg.foot.lerp(new_spot * get_rest(leg), 1.0 - exp(-acting.hold[leg.n] * delta))
+			continue
+		var goal: Vector2 = new_spot * get_rest(leg) + move * step_time * 0.5
 		var gap: float = goal.distance_to(leg.foot)
 		var my_turn: bool = not busy[1 - leg.group]
 		var hurry := gap > 60.0 * leg_size
@@ -148,6 +161,9 @@ func _draw():
 	var between := 1.0
 	if get_tree().physics_interpolation:
 		between = Engine.get_physics_interpolation_fraction()
+	# Halfway through a flip there is no in-between
+	if old_spot.determinant() * new_spot.determinant() < 0.0:
+		between = 1.0
 	var to_local_spot := old_spot.interpolate_with(new_spot, between).affine_inverse()
 
 	if sheet != null:
@@ -187,6 +203,8 @@ func draw_new(to_local_spot: Transform2D, fade: float):
 	for i: int in LegArt.ORDER:
 		var leg: Dictionary = legs[i]
 		var hip: Vector2 = leg.hip.rotated(spin)
+		if acting != null:
+			hip = acting.sway * hip
 		var foot: Vector2 = to_local_spot * (leg.foot as Vector2)
 		var segment: float = leg.segment
 		var reach := foot - hip

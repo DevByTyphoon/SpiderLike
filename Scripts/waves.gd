@@ -9,6 +9,7 @@ const Items := preload("res://Scripts/items.gd")
 const Pickup := preload("res://Scripts/pickup.gd")
 const Offer := preload("res://Scripts/offer.gd")
 const Pixels := preload("res://Scripts/pixels.gd")
+const Swarm := preload("res://Scripts/swarm.gd")
 const BossBar := preload("res://Scripts/boss_bar.gd")
 const SpeedTest := preload("res://Scripts/speed_test.gd")
 
@@ -45,7 +46,6 @@ var webs := 0
 var web_pop := 0.0
 var fights_won := 0
 var trapdoor_scene: PackedScene
-var met_trapdoor := false
 var goliath_scene: PackedScene
 var skip_to_boss := false  # F4 in the editor
 var rooms_cleared := 0
@@ -148,8 +148,10 @@ func play_room():
 	if not cell.cleared:
 		var hits_before: int = player.hits_taken
 		await pause(0.3)
-		if cell.boss != "":
+		if cell.boss == "hollowfang":
 			await boss_fight()
+		elif cell.boss != "":
+			await elite_fight(cell.boss)
 		else:
 			await fight(cell)
 		if player.health <= 0:
@@ -285,8 +287,21 @@ func fight(cell: Dictionary):
 	var total: int = cell.waves + (1 if floor_number >= 3 else 0)
 	for wave in total:
 		var champion: bool = randf() < 0.1 + 0.07 * floor_number + get_level().champions
-		for n in mini(per_wave + wave, most_per_wave):
-			spawn(champion and n == 0)
+		var left := mini(per_wave + wave, most_per_wave)
+		new_this_wave = false
+		coming = {}
+		while left > 0:
+			var id := pick_kind()
+			introduce(id)
+			if id == "swarm":
+				# A whole colony takes the place of three regular spiders
+				spawn_swarm([7, 9, 12][clampi(int(Juice.settings.difficulty), 0, 2)] + mini(floor_number - 1, 4))
+				left -= 3
+			else:
+				coming[id] = coming.get(id, 0) + 1
+				spawn(champion, load(KINDS[id][0]), id)
+				champion = false
+				left -= 1
 			await pause(0.12)
 		await pause(0.8)
 
@@ -295,16 +310,8 @@ func fight(cell: Dictionary):
 		while Juice.get_tree().get_nodes_in_group("enemies").size() > leftovers:
 			await Juice.get_tree().process_frame
 
-func spawn(champion: bool, chosen: PackedScene = null):
+func spawn(champion: bool, scene: PackedScene, id := ""):
 	var spot: Vector2 = room.free_spot(player.global_position, 300.0)
-	var scene := spider_scene
-	if chosen != null:
-		scene = chosen
-	elif wants_trapdoor():
-		scene = trapdoor_scene
-		met_trapdoor = true
-	elif spitter_scene and rooms_cleared >= 1 and randf() < minf(0.12 + 0.07 * floor_number, 0.4):
-		scene = spitter_scene
 
 	# A burrow opens up first, so you get a warning. Trapdoors only puff some dirt
 	if scene != trapdoor_scene:
@@ -318,6 +325,8 @@ func spawn(champion: bool, chosen: PackedScene = null):
 	# Every floor makes them faster and tougher
 	toughen(spider, get_level().health + floor_number - 1, get_level().speed * (1.0 + 0.06 * (floor_number - 1)))
 	get_parent().add_child(spider)
+	if coming.has(id):
+		coming[id] -= 1
 	Juice.burst(spot, Vector2.UP, 16, Color.LIGHT_GRAY, 180.0, 0.7)
 
 # --- PACK ATTACKS ---
@@ -357,6 +366,62 @@ func update_pack(delta):
 func hurry_pack():
 	pack_left = minf(pack_left, 0.25)
 
+# --- MINI BOSSES ---
+# scene, name, title, health
+
+const ELITES := {
+	"regius": ["res://Scenes/elite_jumper.tscn", "REGIUS", "The Crowned Leaper", 28],
+	"rattlejaw": ["res://Scenes/elite_spitter.tscn", "RATTLEJAW", "The Living Machine Gun", 25],
+	"landlord": ["res://Scenes/elite_trapdoor.tscn", "THE LANDLORD", "Every hole is his", 28],
+	"hive": ["res://Scenes/elite_hive.tscn", "THE HIVE MIND", "One mind, many mouths", 18],
+}
+
+func elite_fight(id: String):
+	var info: Array = ELITES[id]
+	var elite = load(info[0]).instantiate()
+	elite.position = room.free_spot(player.global_position, 380.0)
+	toughen(elite, 0, 1.0 + (get_level().speed - 1.0) * 0.5 + 0.05 * (floor_number - 1))
+	elite.max_health = info[3] + 9 * get_level().health + 8 * (floor_number - 1)
+
+	for i in 3:
+		Juice.burst(elite.position, Vector2.UP, 14, Color.LIGHT_GRAY, 180.0, 0.6 + 0.3 * i)
+		Juice.shake(0.3)
+		Juice.play("slam", 0.6 + 0.15 * i, -8.0)
+		await pause(0.22)
+	if id != "landlord":
+		room.dig_hole(elite.position)
+	get_parent().add_child(elite)
+	name_card(info[1], info[2])
+	Juice.shake(0.8)
+	Juice.play("kill", 0.45, 2.0)
+	show_bar(elite, info[1])
+
+	var spot: Vector2 = elite.position
+	while is_instance_valid(elite) and player.health > 0:
+		spot = elite.global_position
+		await Juice.get_tree().process_frame
+	if player.health <= 0:
+		return
+	for i in 8:
+		drop("web", spot)
+	drop("heart", spot)
+	show_banner("%s Defeated" % info[1].capitalize(), "", 1.6)
+
+func name_card(title: String, words: String):
+	# The name slams onto the screen
+	show_banner(title, words, 2.0)
+	big_text.pivot_offset = big_text.size / 2.0
+	big_text.scale = Vector2(3.0, 3.0)
+	create_tween().tween_property(big_text, "scale", Vector2(1.5, 1.5), 0.18).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+
+func show_bar(enemy, title: String):
+	var bar := BossBar.new()
+	bar.boss = enemy
+	bar.title = title
+	boss_layer = CanvasLayer.new()
+	add_child(boss_layer)
+	boss_layer.add_child(bar)
+
 # --- HOLLOWFANG ---
 
 const BOSS_NAME := "HOLLOWFANG"
@@ -385,21 +450,13 @@ func boss_fight():
 	boss.wake_up()
 	await pause(0.7)
 	boss.roar()
-	show_banner(BOSS_NAME, BOSS_TITLE, 2.0)
-	big_text.pivot_offset = big_text.size / 2.0
-	big_text.scale = Vector2(3.0, 3.0)
-	create_tween().tween_property(big_text, "scale", Vector2(1.5, 1.5), 0.18).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	name_card(BOSS_NAME, BOSS_TITLE)
 	await pause(1.0)
 	var back := create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
 	back.tween_property(camera, "position", home, 0.4)
 	player.set_physics_process(true)
 
-	var bar := BossBar.new()
-	bar.boss = boss
-	bar.title = BOSS_NAME
-	boss_layer = CanvasLayer.new()
-	add_child(boss_layer)
-	boss_layer.add_child(bar)
+	show_bar(boss, BOSS_NAME)
 
 	while is_instance_valid(boss) and player.health > 0:
 		await Juice.get_tree().process_frame
@@ -442,14 +499,83 @@ func on_goliath_dead(spot: Vector2):
 	for i in 2:
 		drop("heart", spot)
 
-func wants_trapdoor() -> bool:
-	# The first one always shows up in your second fight
-	if trapdoor_scene == null or rooms_cleared < 1:
+# --- WHO LIVES WHERE ---
+# Every enemy, with the name and tip that show up the first time you meet it
+
+const KINDS := {
+	"jumper": ["res://Scenes/jumping_spider.tscn", "Jumping Spider", "Red circles show where it lands"],
+	"trapdoor": ["res://Scenes/trapdoor_spider.tscn", "Trapdoor Spider", "Watch the floor for silk"],
+	"swarm": ["", "Social Spiders", "They think as one, so break up the group"],
+	"spitter": ["res://Scenes/spitting_spider.tscn", "Spitting Spider", "Spin or Counter to knock its glue back"],
+	"wheel": ["res://Scenes/wheel_spider.tscn", "Wheel Spider", "Hit it hard while it rolls to go bowling"],
+	"cellar": ["res://Scenes/cellar_spider.tscn", "Cellar Spider", "Get to it before it finishes shaking"],
+}
+
+# Which enemies live on each floor, and how common they are.
+# On floor 1, one new kind joins every fight, in this order
+const ROSTERS := {
+	"Mossy Den": {"jumper": 10.0, "trapdoor": 2.5, "swarm": 2.0, "spitter": 3.5},
+	"Old Burrow": {"jumper": 6.0, "wheel": 4.5, "cellar": 3.0, "trapdoor": 3.0, "spitter": 2.0, "swarm": 0.8},
+	"Cold Hollow": {"jumper": 9.0, "trapdoor": 3.0, "spitter": 4.5, "swarm": 1.2, "wheel": 1.5, "cellar": 1.5},
+	"The Nest": {"jumper": 8.0, "trapdoor": 3.5, "spitter": 5.0, "swarm": 2.0, "wheel": 1.5, "cellar": 1.5},
+}
+
+var met := {}
+var new_this_wave := false
+var coming := {}   # how many of each are still climbing out
+
+# No more than this many at once
+const MOST := {"trapdoor": 4, "wheel": 3, "cellar": 2}
+
+func pick_kind() -> String:
+	var roster: Dictionary = ROSTERS[room.theme.name]
+	var names := roster.keys()
+	if floor_number == 1:
+		names = names.slice(0, rooms_cleared + 1)
+	# Anyone new always gets a turn, but only one new kind per wave
+	if not new_this_wave:
+		for id in names:
+			if not met.has(id):
+				return id
+	names = names.filter(func(id): return met.has(id))
+	var total := 0.0
+	for id in names:
+		total += roster[id]
+	var pick := randf() * total
+	for id in names:
+		pick -= roster[id]
+		if pick <= 0.0:
+			return "jumper" if is_full(id) else id
+	return "jumper"
+
+func is_full(id: String) -> bool:
+	# Some of them are only fun in small numbers
+	if id == "swarm":
+		return get_tree().get_nodes_in_group("swarms").size() >= (1 if floor_number < 3 else 2)
+	if not MOST.has(id):
 		return false
-	if not met_trapdoor:
-		return true
-	var hiding := Juice.get_enemies().filter(func(enemy): return is_instance_valid(enemy) and enemy.buried)
-	return hiding.size() < 4 and randf() < minf(0.1 + 0.05 * floor_number, 0.25)
+	var count: int = coming.get(id, 0)
+	for enemy in Juice.get_enemies():
+		if is_instance_valid(enemy) and enemy.scene_file_path == KINDS[id][0]:
+			count += 1
+	return count >= MOST[id]
+
+func introduce(id: String):
+	if met.has(id):
+		return
+	met[id] = true
+	new_this_wave = true
+	show_banner(KINDS[id][1], KINDS[id][2], 2.2)
+
+func spawn_swarm(count: int):
+	var spot: Vector2 = room.free_spot(player.global_position, 320.0)
+	room.dig_hole(spot)
+	Juice.burst(spot, Vector2.UP, 14, Color.LIGHT_GRAY, 180.0, 0.6)
+	var swarm := Swarm.new()
+	swarm.position = spot
+	swarm.count = count
+	swarm.speed = get_level().speed * (1.0 + 0.05 * (floor_number - 1))
+	get_parent().add_child(swarm)
 
 func toughen(spider, extra_health: int, speed: float):
 	spider.max_health += extra_health * spider.bulk
@@ -477,8 +603,8 @@ func finish_room(cell: Dictionary, untouched: bool):
 	if randf() < (0.05 + 0.2 * cell.waves) * get_level().hearts:
 		drop("heart", room.free_spot(player.global_position, 90.0), false)
 
-	# Every second fight, you get to pick an upgrade
-	if fights_won % 2 == 0:
+	# Every second fight, you get to pick an upgrade. Mini bosses always give one
+	if fights_won % 2 == 0 or cell.type == "elite":
 		await pause(1.0)
 		if player.health > 0:
 			await $Upgrades.choose()

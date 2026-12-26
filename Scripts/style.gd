@@ -128,6 +128,8 @@ func _physics_process(delta):
 		splash(RANKS[new_rank] + "!", COLORS[new_rank])
 		if player:
 			Juice.ring(player.global_position, 90.0 + new_rank * 30.0, COLORS[new_rank])
+			player.rank_color = COLORS[new_rank]
+			player.on_rank_up(new_rank)
 	rank = new_rank
 	Juice.heat = rank if fighting else 0
 

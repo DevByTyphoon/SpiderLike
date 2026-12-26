@@ -19,6 +19,7 @@ const JOBS := {
 	"item": {"color": Color("ffd24a"), "icon": "star"},
 	"shop": {"color": Color("60d8c8"), "icon": "web"},
 	"boss": {"color": Color("ff4030"), "icon": "skull"},
+	"elite": {"color": Color("c070ff"), "icon": "claw"},
 }
 
 const THEMES := [

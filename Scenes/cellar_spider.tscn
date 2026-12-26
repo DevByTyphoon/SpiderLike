@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/cellar_spider.gd" id="1_502l0"]
+[ext_resource type="Script" uid="uid://cwnsuvfc4ppwh" path="res://Scripts/fangs.gd" id="2_ysgm4"]
+[ext_resource type="Script" uid="uid://d2c80lgem82ew" path="res://Scripts/legs_spindly.gd" id="3_502l0"]
+[ext_resource type="Texture2D" uid="uid://tag4xyw0fwbw" path="res://Assets/Sprites/Enemies/Spitting Spider/Spitting Spider Abdomen.png" id="4_502l0"]
+[ext_resource type="Texture2D" uid="uid://bl8w7mkqpl25h" path="res://Assets/Sprites/Enemies/Spitting Spider/Spitting Spider Head.png" id="5_ysgm4"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1jwog"]
+size = Vector2(14, 13)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_tkq8x"]
+size = Vector2(14.5, 21.5)
+
+[node name="CellarSpider" type="CharacterBody2D"]
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("1_502l0")
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Fangs" type="Node2D" parent="Body"]
+script = ExtResource("2_ysgm4")
+
+[node name="Look" type="Node2D" parent="Body"]
+scale = Vector2(1.5, 1.5)
+
+[node name="Legs" type="Node2D" parent="Body"]
+script = ExtResource("3_502l0")
+style = "Cellar"
+leg_color = Color(0.702, 0.643, 0.525, 1)
+tip_color = Color(0.863, 0.812, 0.675, 1)
+outline_color = Color(0.18, 0.149, 0.125, 1)
+leg_size = 1.2
+
+[node name="Abdomen" type="Sprite2D" parent="Body/Look"]
+texture = ExtResource("4_502l0")
+
+[node name="Head" type="Sprite2D" parent="Body/Look"]
+texture = ExtResource("5_ysgm4")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(7, 0)
+shape = SubResource("RectangleShape2D_1jwog")
+
+[node name="HitArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitArea"]
+position = Vector2(25, 0)
+shape = SubResource("RectangleShape2D_tkq8x")

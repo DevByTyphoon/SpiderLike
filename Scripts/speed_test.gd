@@ -12,6 +12,9 @@ const MEASURE := 2.5
 var run
 var player
 var testing := false
+var next_elite := 0
+var next_enemy := 0
+var next_rank := 0
 var label: Label
 var spiders := []
 var helpers := []
@@ -28,6 +31,31 @@ func _ready():
 	add_child(label)
 
 func _input(event):
+	# F1 goes through the newest enemies: wheel, cellar, then a swarm
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F1:
+		if not testing and run.menus.state == "play" and run.room_is_clear:
+			var id: String = ["wheel", "cellar", "swarm"][next_enemy % 3]
+			next_enemy += 1
+			run.met.erase(id)
+			run.introduce(id)
+			if id == "swarm":
+				run.spawn_swarm(9)
+			else:
+				run.spawn(false, load(run.KINDS[id][0]))
+		return
+	# F2 brings out the next mini boss, right where you are
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F2:
+		if not testing and run.menus.state == "play" and run.room_is_clear and Juice.get_enemies().is_empty():
+			run.elite_fight(["hive", "regius", "rattlejaw", "landlord"][next_elite % 4])
+			next_elite += 1
+		return
+	# F6 plays his rank up animations one at a time
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F6:
+		if not testing and run.menus.state == "play":
+			run.player.rank_color = [Color("a8d060"), Color("ffb040"), Color("ff7030"), Color("ff3050")][next_rank % 4]
+			run.player.acting.start("rank%d" % (next_rank % 4 + 1))
+			next_rank += 1
+		return
 	# F4 takes you straight to Hollowfang. Press it in any cleared room
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F4:
 		if not testing and run.menus.state == "play" and run.room_is_clear:

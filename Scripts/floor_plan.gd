@@ -23,12 +23,27 @@ func _init(floor_number: int):
 		if cells.size() == wanted and dead_ends().size() >= 4:
 			break
 	give_rooms_jobs()
+	place_elite(floor_number)
 	# Every fourth floor starting from the second is the Old Burrow, and it has an owner
 	if (floor_number - 1) % 4 == 1:
 		for cell in cells.values():
 			if cell.type == "boss":
 				cell.boss = "hollowfang"
 				cell.cleared = false
+
+func place_elite(floor_number: int):
+	# One mini boss per floor, in a normal room that isn't right next to the start
+	var steps := steps_from_start()
+	var rooms := cells.values().filter(func(cell): return cell.type == "fight" and steps[cell.spot] >= 2)
+	if rooms.is_empty():
+		return
+	var cell: Dictionary = rooms.pick_random()
+	cell.type = "elite"
+	cell.shape = "medium"
+	cell.size = Vector2(1300, 880)
+	cell.waves = 2
+	cell.layout = ["open", "corners", "pillars"].pick_random()
+	cell.boss = ["regius", "rattlejaw", "hive"].pick_random() if floor_number == 1 else ["regius", "rattlejaw", "landlord", "hive"].pick_random()
 
 func grow(wanted: int):
 	cells = {Vector2i.ZERO: new_cell(Vector2i.ZERO)}

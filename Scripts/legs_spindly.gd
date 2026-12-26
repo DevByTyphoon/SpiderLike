@@ -4,7 +4,7 @@ const LegArt := preload("res://Scripts/leg_art.gd")
 
 # Untick this to go back to the simple legs. The settings below it are for those
 @export var new_legs := true
-@export_enum("Wolf", "Jumper", "Spitter", "Trapdoor") var style: String = "Spitter"
+@export_enum("Wolf", "Jumper", "Spitter", "Trapdoor", "Rattlejaw", "Cellar") var style: String = "Spitter"
 
 @export var leg_color := Color("93a84e")
 @export var tip_color := Color("d3de8e")
@@ -38,10 +38,15 @@ func _ready():
 	for side: float in [-1.0, 1.0]:
 		for i in 4:
 			var hip := Vector2(HIPS[i].x, HIPS[i].y * side) * leg_size
+			var angle := deg_to_rad(ANGLES[i]) * side
+			var reach: float = REACH[i]
+			var bend: float = BENDS[i]
 			if sheet != null:
 				hip = Vector2(look_info.hips[i], look_info.width * side) * leg_size
-			var angle := deg_to_rad(ANGLES[i]) * side
-			var rest := hip + Vector2.RIGHT.rotated(angle) * REACH[i] * leg_size
+				angle = deg_to_rad(look_info.angles[i]) * side
+				reach = look_info.reaches[i]
+				bend = look_info.bends[i]
+			var rest := hip + Vector2.RIGHT.rotated(angle) * reach * leg_size
 			var foot := body.to_global(rest)
 			legs.append({
 				"hip": hip,
@@ -50,8 +55,8 @@ func _ready():
 				"from": foot,
 				"step": 1.0,
 				"group": (i + (1 if side > 0.0 else 0)) % 2,
-				"bend": BENDS[i] * side,
-				"length": REACH[i] * leg_size * 1.2,
+				"bend": bend * side,
+				"length": reach * leg_size * 1.2,
 			})
 
 func _process(_delta):

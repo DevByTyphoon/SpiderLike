@@ -491,6 +491,13 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 		if cracks >= guard:
 			break_guard()
 
+func get_bar() -> Dictionary:
+	return {
+		"left": float(health) / full_health, "notches": [0.33, 0.66],
+		"color": [Color("d85030"), Color("e83a28"), Color("ff2038")][phase - 1],
+		"guard": guard, "whole": 0 if mode == "stunned" else guard - cracks,
+	}
+
 func break_guard():
 	cracks = 0
 	guard += 1  # tougher every time

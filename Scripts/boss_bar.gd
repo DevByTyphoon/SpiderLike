@@ -25,23 +25,22 @@ func _process(delta: float):
 	queue_redraw()
 
 func get_left() -> float:
-	return clampf(float(boss.health) / boss.full_health, 0.0, 1.0)
+	return clampf(boss.get_bar().left, 0.0, 1.0)
 
 func _draw():
 	if not is_instance_valid(boss):
 		return
+	var info: Dictionary = boss.get_bar()
 	var corner := Vector2((size.x - WIDE) / 2.0, 14.0)
 	draw_rect(Rect2(corner - Vector2(3, 3), Vector2(WIDE + 6, 22)), Color(0.07, 0.05, 0.05, 0.9))
 	draw_rect(Rect2(corner, Vector2(WIDE, 9)), Color("3a1a16"))
 	draw_rect(Rect2(corner, Vector2(WIDE * minf(ghost, shown), 9)), Color("f0d0a0"))
-	var red: Color = [Color("d85030"), Color("e83a28"), Color("ff2038")][boss.phase - 1]
-	draw_rect(Rect2(corner, Vector2(WIDE * minf(get_left(), shown), 9)), red)
+	draw_rect(Rect2(corner, Vector2(WIDE * minf(get_left(), shown), 9)), info.color)
 	# A notch where each phase begins
-	for part: float in [0.33, 0.66]:
+	for part: float in info.notches:
 		draw_rect(Rect2(corner + Vector2(WIDE * part, 0), Vector2(2, 9)), Color("140e0e"))
-	var wide: float = WIDE / boss.guard
-	for i in boss.guard:
-		var whole: bool = i < boss.guard - boss.cracks and boss.mode != "stunned"
-		draw_rect(Rect2(corner + Vector2(wide * i, 12), Vector2(wide - 2.0, 4)), Color("ffd24a") if whole else Color("3a302a"))
+	var wide: float = WIDE / info.guard
+	for i: int in info.guard:
+		draw_rect(Rect2(corner + Vector2(wide * i, 12), Vector2(wide - 2.0, 4)), Color("ffd24a") if i < info.whole else Color("3a302a"))
 	draw_string_outline(font, Vector2(0, 46), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, 4, Color("140e0e"))
 	draw_string(font, Vector2(0, 46), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, Color("f4e0c0"))
