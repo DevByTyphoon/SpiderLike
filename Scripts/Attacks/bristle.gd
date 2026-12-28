@@ -24,6 +24,11 @@ func _physics_process(delta):
 		return
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if not enemy.dead and enemy.global_position.distance_to(position) < 24.0 + enemy.girth:
+			if enemy.has_method("is_shiny") and enemy.is_shiny():
+				Juice.fire(position, -way * 320.0, 0)
+				enemy.glint()
+				queue_free()
+				return
 			enemy.take_damage(damage, way * 420.0, 0.0)
 			get_tree().call_group("style", "on_move", kind)
 			get_tree().call_group("items", "on_hit", enemy)

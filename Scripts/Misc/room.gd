@@ -38,8 +38,8 @@ func build(new_cell: Dictionary, floor_number: int, new_doors: Dictionary):
 	if cell.type == "boss":
 		add_painter("Pit", paint_pit)
 		$Pit.visible = cell.cleared  # a boss stands on it until you win
-	add_painter("Decals", func(_node): pass)
 	add_painter("Ice", paint_ice)
+	add_painter("Decals", func(_node): pass)
 	add_painter("Sticky", paint_sticky)
 	shadows = add_painter("Shadows", paint_shadows)
 	add_painter("Boulders", paint_boulders)

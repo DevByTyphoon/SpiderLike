@@ -1,0 +1,53 @@
+[gd_scene format=3 uid="uid://crtf4a8b08nmn"]
+
+[ext_resource type="Script" uid="uid://hi5b020jopbh" path="res://Scripts/Enemies/fishing_spider.gd" id="1_u17jq"]
+[ext_resource type="Script" uid="uid://cwnsuvfc4ppwh" path="res://Scripts/Body/fangs.gd" id="2_tkq8x"]
+[ext_resource type="Script" uid="uid://bu1d5y1pmi8ht" path="res://Scripts/Body/legs.gd" id="3_1jwog"]
+[ext_resource type="Texture2D" uid="uid://dnrnqada6pmcp" path="res://Assets/Sprites/Enemies/Fishing Spider/Fishing Spider Abdomen.png" id="4_nmkmu"]
+[ext_resource type="Texture2D" uid="uid://cacx3s3ksyyce" path="res://Assets/Sprites/Enemies/Fishing Spider/Fishing Spider Head.png" id="5_828v3"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1jwog"]
+size = Vector2(14, 13)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_tkq8x"]
+size = Vector2(14.5, 21.5)
+
+[node name="FishingSpider" type="CharacterBody2D" unique_id=1377920033]
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("1_u17jq")
+
+[node name="Body" type="Node2D" parent="." unique_id=1563695079]
+
+[node name="Fangs" type="Node2D" parent="Body" unique_id=721785034]
+script = ExtResource("2_tkq8x")
+
+[node name="Look" type="Node2D" parent="Body" unique_id=982112245]
+scale = Vector2(1.5, 1.5)
+
+[node name="Abdomen" type="Sprite2D" parent="Body/Look" unique_id=1348948631]
+texture = ExtResource("4_nmkmu")
+
+[node name="Head" type="Sprite2D" parent="Body/Look" unique_id=1815734757]
+texture = ExtResource("5_828v3")
+
+[node name="Legs" type="Node2D" parent="Body" unique_id=2044058583]
+script = ExtResource("3_1jwog")
+style = "Fishing"
+leg_color = Color(0.635, 0.651, 0.573, 1)
+outline_color = Color(0.467, 0.475, 0.435, 1)
+leg_size = 0.75
+hip_width = 14.0
+hairs = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=82246886]
+position = Vector2(7, 0)
+shape = SubResource("RectangleShape2D_1jwog")
+
+[node name="HitArea" type="Area2D" parent="." unique_id=1422909974]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitArea" unique_id=1322950920]
+position = Vector2(25, 0)
+shape = SubResource("RectangleShape2D_tkq8x")

@@ -16,6 +16,8 @@ func fight(cell: Dictionary):
 		coming = {}
 		while left > 0:
 			var id := pick_kind()
+			if id == "":
+				break
 			introduce(id)
 			if id == "swarm":
 				# A whole colony takes the place of three regular spiders
@@ -103,14 +105,17 @@ const KINDS := {
 	"wheel": ["res://Scenes/Enemies/wheel_spider.tscn", "Wheel Spider", "Hit it hard while it rolls to go bowling"],
 	"cellar": ["res://Scenes/Enemies/cellar_spider.tscn", "Cellar Spider", "Get to it before it finishes shaking"],
 	"bell": ["res://Scenes/Enemies/diving_bell_spider.tscn", "Diving Bell Spider", "Pop its bubble before it can be hurt"],
+	"mirror": ["res://Scenes/Enemies/mirror_spider.tscn", "Mirror Spider", "Don't shoot while its back is shiny"],
+	"fishing": ["res://Scenes/Enemies/fishing_spider.tscn", "Fishing Spider", "Watch for shadows under the ice"],
 }
 
-# Which enemies live on each floor, and how common they are.
+# Which enemies live on each floor, and how common they are. Every floor only has its own.
 # On floor 1, one new kind joins every fight, in this order
 const ROSTERS := {
 	"Mossy Den": {"jumper": 10.0, "swarm": 2.0, "spitter": 3.5},
-	"Old Burrow": {"jumper": 6.0, "trapdoor": 4.0, "wheel": 4.5, "cellar": 3.0, "spitter": 2.0, "swarm": 0.8},
-	"Cold Hollow": {"bell": 6.0, "jumper": 7.0, "trapdoor": 2.0, "spitter": 3.0, "swarm": 1.0, "wheel": 2.0, "cellar": 1.0},
+	"Old Burrow": {"trapdoor": 4.0, "wheel": 4.5, "cellar": 3.0},
+	"Cold Hollow": {"bell": 6.0, "mirror": 5.0, "fishing": 4.0},
+	# These are all borrowed. The Nest doesn't have its own spiders yet
 	"The Nest": {"jumper": 8.0, "trapdoor": 3.5, "spitter": 5.0, "swarm": 2.0, "wheel": 1.5, "cellar": 1.5},
 }
 
@@ -119,7 +124,7 @@ var new_this_wave := false
 var coming := {}   # how many of each are still climbing out
 
 # No more than this many at once
-const MOST := {"trapdoor": 4, "wheel": 3, "cellar": 2, "bell": 3}
+const MOST := {"trapdoor": 5, "wheel": 4, "cellar": 3, "bell": 4, "mirror": 3, "fishing": 3}
 
 func pick_kind() -> String:
 	var roster: Dictionary = ROSTERS[room.theme.name]
@@ -131,7 +136,7 @@ func pick_kind() -> String:
 		for id in names:
 			if not met.has(id):
 				return id
-	names = names.filter(func(id): return met.has(id))
+	names = names.filter(func(id): return met.has(id) and not is_full(id))
 	var total := 0.0
 	for id in names:
 		total += roster[id]
@@ -139,8 +144,8 @@ func pick_kind() -> String:
 	for id in names:
 		pick -= roster[id]
 		if pick <= 0.0:
-			return "jumper" if is_full(id) else id
-	return "jumper"
+			return id
+	return ""   # everyone is full, so this wave stays small
 
 func is_full(id: String) -> bool:
 	# Some of them are only fun in small numbers

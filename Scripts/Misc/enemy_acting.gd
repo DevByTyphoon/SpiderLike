@@ -64,6 +64,10 @@ func update(delta: float):
 			cellar()
 		"bell":
 			bell()
+		"mirror":
+			mirror()
+		"fishing":
+			fishing()
 		"goliath":
 			goliath()
 		"lynx":

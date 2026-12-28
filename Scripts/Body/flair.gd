@@ -16,6 +16,7 @@ var swell := 1.0
 var sway := 0.0
 var sway_speed := 0.0
 var drag := 0.0
+var rest_x := 0.0     # where you put the abdomen in the scene
 var last_angle := 0.0
 var last_spot := Vector2.ZERO
 var time := randf() * 10.0
@@ -24,6 +25,7 @@ var blink_wait := randf_range(1.0, 4.0)
 func setup(new_look: Node2D, eye_spots: Array, eye_shine: Color, breathing: bool):
 	look = new_look
 	abdomen = look.get_node("Abdomen")
+	rest_x = abdomen.position.x
 	head = look.get_node("Head")
 	eyes = eye_spots
 	shine = eye_shine
@@ -56,7 +58,7 @@ func _physics_process(delta: float):
 
 	# It also gets left behind a little when the body speeds up
 	drag = lerpf(drag, clampf(-local.x * 0.004, -1.8, 1.8), 1.0 - exp(-14.0 * delta))
-	abdomen.position.x = drag
+	abdomen.position.x = rest_x + drag
 	if breathes:
 		abdomen.scale = Vector2.ONE * (1.0 + sin(time * 3.5) * 0.035) * maxf(swell, 0.3)
 	queue_redraw()
