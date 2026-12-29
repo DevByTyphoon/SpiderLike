@@ -68,6 +68,8 @@ func update(delta: float):
 			mirror()
 		"fishing":
 			fishing()
+		"ogre":
+			ogre()
 		"goliath":
 			goliath()
 		"lynx":
@@ -80,6 +82,20 @@ func update(delta: float):
 			landlord()
 		"hive":
 			hive()
+
+	# Stunts take over the legs
+	if me.flopping and not me.kicking:
+		stun_pose()
+	elif me.kicking:
+		kick()
+	elif me.tuck > 0.0:
+		for n in 8:
+			pull[n] = (pull[n] as Vector2).lerp(Vector2(0.42, 0.42), me.tuck)
+			shift[n] = (shift[n] as Vector2) * (1.0 - 0.6 * me.tuck)
+			hold[n] = maxf(hold[n], 45.0)
+	elif me.flare > 0.0:
+		feet(0, Vector2(0.85, 1.45), Vector2(8.0, 5.0) * me.kick_size, 40.0)
+		feet(1, Vector2(0.8, 1.3), Vector2(5.0, 3.0) * me.kick_size, 40.0)
 
 	# The springs
 	move_speed += ((to_move - move) * stiff - move_speed * damp) * delta

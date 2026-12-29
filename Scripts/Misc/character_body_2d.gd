@@ -36,6 +36,11 @@ func _ready():
 
 func _physics_process(delta):
 	time_since_close -= delta
+	if net_left > 0 and health > 0:
+		struggle()
+		update_look(delta)
+		update_flair(delta)
+		return
 	if aiming == "":
 		focus = minf(focus + FOCUS_REFILL * delta, AIM_LIMIT)
 	lunge_left -= delta
@@ -101,7 +106,7 @@ const Abilities := preload("res://Scripts/Player/abilities.gd")
 const KEYS := {"web": KEY_Q, "bristles": KEY_F, "counter": KEY_SPACE}
 var wanted := ""
 var wanted_left := 0.0
-
+var net_left := 0 
 func add_keys():
 	# Makes the buttons from code, so there's nothing to set up by hand
 	for action in KEYS:
@@ -160,3 +165,18 @@ func update_moves(delta):
 	elif wanted == "counter" and counter_wait <= 0.0:
 		wanted_left = 0.0
 		start_counter()
+func get_netted(bites:int):
+	if net_left > 0 or dodge_left >0.0 or height > 0.0:
+		return
+	stop_moving()
+	charging = false
+	net_left = bites
+func struggle():
+	velocity = Vector2.ZERO
+	if Input.is_action_just_pressed("bite"):
+		net_left -= 1
+		sprite.scale = rest_scale * Vector2(1.35, 0.75)
+		Juice.shake(.2)
+		Juice.play("hit", 1.6)
+	if net_left <= 0:
+		Juice.ring(global_position, 80.0, Color.WHITE)

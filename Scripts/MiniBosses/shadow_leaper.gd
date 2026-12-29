@@ -25,6 +25,14 @@ var rest_scale := Vector2.ONE
 var rest_position := Vector2.ZERO
 var rest_rotation := 0.0
 var time := 0.0
+# Shadows don't do stunts or get stunned, but enemy_acting.gd still asks
+var hip_squash := Vector2.ONE
+var kick_size := 1.6
+var flopping := false
+var flop_age := 0.0
+var kicking := false
+var tuck := 0.0
+var flare := 0.0
 
 func _ready():
 	add_to_group("shots")

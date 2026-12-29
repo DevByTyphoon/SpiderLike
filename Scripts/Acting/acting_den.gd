@@ -6,6 +6,15 @@ extends "res://Scripts/Acting/acting_shared.gd"
 
 func jumper(delta: float):
 	crouch_and_leap(9.0)
+	if me.state == 1:
+		# Wiggles its butt, just like a cat
+		var tense := clampf(1.0 - me.state_left / maxf(me.crouch_time, 0.05), 0.0, 1.0)
+		to_tail = 0.42 * sin(time * 24.0) * tense
+		to_turn = 0.1 * sin(time * 24.0 + 1.0) * tense
+	elif me.state == 2:
+		# Both paws go for you, one after the other
+		for n: int in [0, 4]:
+			nudge(n, Vector2(15.0 * sin(time * 34.0 + (PI if n == 4 else 0.0)), 0))
 	if me.state == 0:
 		glance_around(delta, 0.5, 1.0)
 	elif me.state == 3:
@@ -59,7 +68,14 @@ func spitter():
 func trapdoor():
 	if me.digging > 0.0:
 		now("dig")
-		feet(-1, Vector2(0.45, 0.35), Vector2.ZERO, 40.0)
+		if me.digging > me.dig_total * 0.5:
+			# Shuffles around in a circle
+			for n in 8:
+				shift[n] = Vector2(9.0 * sin(time * 40.0 + n * 2.0), 0)
+				hold[n] = 34.0
+		else:
+			# Legs trail behind, straight up out of the hole
+			feet(-1, Vector2(0.42, 0.62), Vector2(-34, 0), 34.0)
 		return
 	if me.state == 1 and not me.buried:
 		# Rears up with his front legs out
@@ -69,6 +85,13 @@ func trapdoor():
 	elif me.state == 2:
 		var flown := clampf(1.0 - me.state_left / me.leap_time, 0.0, 1.0)
 		now("leap")
+		if me.bursting and flown < 0.5:
+			# Front legs thrown wide, back ones still down the hole
+			feet(0, Vector2(0.85, 1.5), Vector2(12, 5), 60.0)
+			feet(1, Vector2(0.7, 1.5), Vector2(6, 3), 60.0)
+			feet(2, Vector2(0.6, 0.8), Vector2(-6, 0), 60.0)
+			feet(3, Vector2(0.5, 0.5), Vector2(-10, 0), 60.0)
+			return
 		feet(-1, Vector2(1.0, 0.7), Vector2(-26, 0), 55.0)
 		feet(0, Vector2(1.0, 0.85), Vector2(24, 0), 55.0)
 		feet(1, Vector2(1.0, 0.9), Vector2(22, 0), 55.0)

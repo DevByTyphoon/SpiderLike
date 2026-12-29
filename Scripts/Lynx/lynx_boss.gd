@@ -23,6 +23,7 @@ extends "res://Scripts/Lynx/lynx_hurt.gd"
 
 func _init():
 	acts = "lynx"
+	kick_size = 2.4
 	max_health = 85
 	bulk = 4
 	heavy = true
@@ -238,3 +239,31 @@ func _draw():
 	elif mode == "wind_thorns":
 		var ready_amount := clampf(1.0 - mode_left / 0.7, 0.0, 1.0)
 		draw_arc(Vector2.ZERO, lerpf(170.0, 70.0, ready_amount), 0.0, TAU, 32, Color(LEAF, 0.2 + 0.6 * ready_amount), 4.0)
+
+# --- STUNTS ---
+
+# She's all spring and thorns, and the corkscrew is hers
+
+func stunts(_delta: float):
+	match mode:
+		"air":
+			if not hopping:
+				# Drills through the air, thorns out
+				show_roll(smoothstep(0.04, 0.94, 1.0 - mode_left / leap_time) * 2.0)
+				tuck = 0.0
+		"wind_spray":
+			# Rises up like a cobra, swaying
+			if mode_left < 0.5:
+				show_view("rise", Vector2(0.7, 1.0))
+				acting.yaw = 0.16 * sin(mode_left * 13.0)
+		"roar":
+			show_view("rise", Vector2(0.7, 1.0))
+			$Body.scale *= 1.1
+		"stunned":
+			# Curls up tight on her back, like a dead spider. acting_bosses.gd does the legs
+			var turn := 0.5 * smoothstep(0.0, 0.3, stun_time - mode_left)
+			if mode_left < 0.25:
+				turn = 1.0 - 0.5 * mode_left / 0.25
+			show_roll(turn)
+			tuck = 0.0
+			acting.yaw = 0.2 * sin(mode_left * 2.6)

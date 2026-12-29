@@ -14,6 +14,7 @@ var broken_left := 0.0
 
 func _init():
 	acts = "hive"
+	kick_size = 1.6
 	elite = true
 	heavy = true
 	packs = false
@@ -122,6 +123,7 @@ func on_lost():
 		break_elite()
 		state_left = BROKEN_TIME if elite_phase == 1 else BROKEN_TIME - 0.6
 		broken_left = state_left
+		start_flop()
 
 func wake_up():
 	change_state(State.CREEP, 0.0)
@@ -173,3 +175,40 @@ func _draw():
 		return
 	# How long until she wakes up
 	draw_arc(Vector2.ZERO, 66.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(broken_left / BROKEN_TIME, 0.0, 1.0), 40, Color("ffd24a"), 4.0)
+
+# --- STUNTS ---
+
+# She doesn't walk. She's all brain, so she holds herself up with her mind
+
+var floating := 0.0
+var fall_speed := 0.0
+
+func stunts(delta: float):
+	var goal := 24.0 + 7.0 * sin(Time.get_ticks_msec() * 0.0021)
+	if is_instance_valid(swarm) and swarm.mode.ends_with("_up"):
+		# Rises up over all of them, and slowly turns
+		goal = 56.0
+		acting.yaw = 0.35 * sin(Time.get_ticks_msec() * 0.004)
+	floating = lerpf(floating, goal, 1.0 - exp(-5.0 * delta))
+	fall_speed = 0.0
+	float_up()
+
+func show_stun(_age: float, _left: float, delta: float):
+	# Her mind breaks, and she drops like a rock
+	show_view("")
+	if floating > 0.0:
+		fall_speed += 900.0 * delta
+		floating -= fall_speed * delta
+		if floating <= 0.0:
+			floating = 0.0
+			sprite.scale = rest_scale * Vector2(1.45, 1.45)
+			Juice.land(global_position)
+			Juice.shake(0.6)
+			Juice.play("slam", 0.8)
+	float_up()
+
+func float_up():
+	$Body.position.y -= floating
+	$Body.scale *= 1.0 + floating * 0.0035
+	$Body.z_index = 2 if floating > 12.0 else 0
+	shadow_size = 38.0 - floating * 0.25

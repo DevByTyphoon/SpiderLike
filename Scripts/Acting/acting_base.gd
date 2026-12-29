@@ -13,6 +13,7 @@ const FEEL := {
 	"bell": [240.0, 14.0, 0.06],
 	"mirror": [560.0, 24.0, 0.08],
 	"fishing": [320.0, 17.0, 0.07],
+	"ogre": [190.0, 11.0, 0.0],
 	"goliath": [150.0, 14.0, 0.0],
 	"lynx": [440.0, 20.0, 0.07],
 	"regius": [520.0, 22.0, 0.09],
@@ -39,6 +40,7 @@ var tail_speed := 0.0
 var swell := 1.0          # how big the abdomen is
 var swell_speed := 0.0
 var hop := 0.0
+var yaw := 0.0            # spins the whole thing around. Stunts use this
 var sway := Transform2D.IDENTITY   # keeps the tops of the legs on the body
 
 # The goals. Poses change these
@@ -93,12 +95,12 @@ func shiver(amount: float) -> Vector2:
 func foot(n: int, side: float, rest: Vector2) -> Vector2:
 	# The leg scripts ask this where each foot belongs
 	var extra: Vector2 = shift[n]
-	return rest * (pull[n] as Vector2) + Vector2(extra.x, extra.y * side)
+	return (rest * (pull[n] as Vector2) + Vector2(extra.x, extra.y * side)).rotated(yaw)
 
 func sync_late():
 	# Runs after everything else has moved the body
 	var sprite: Node2D = me.sprite
-	sway = Transform2D(sprite.rotation - me.rest_rotation, sprite.scale / me.rest_scale, 0.0, sprite.position - me.rest_position)
+	sway = Transform2D(sprite.rotation - me.rest_rotation, sprite.scale / me.rest_scale * me.hip_squash, 0.0, sprite.position - me.rest_position)
 
 # --- EVERY FRAME ---
 

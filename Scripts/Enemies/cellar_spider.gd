@@ -18,6 +18,7 @@ var weaving := false
 var pulses := 0
 var pulse_wait := 0.0
 var ring_angle := 0.0
+var whirl := 0.0           # how many times it has spun around
 var blur := 0.0            # 0 = still, 1 = you can barely see it
 var time := randf() * 10.0
 
@@ -121,6 +122,7 @@ func pulse():
 	Juice.shake(0.12)
 	if pulses <= 0:
 		change_state(State.REST, rest_time)
+		start_flop()   # so dizzy it falls over
 
 func is_committed() -> bool:
 	# Quick bites can't stop the shaking, but a heavy hit can
@@ -136,3 +138,28 @@ func _draw():
 	for i in 3:
 		var beat := fposmod(time * 2.5 + i / 3.0, 1.0)
 		draw_arc(Vector2.ZERO, 30.0 + 45.0 * beat, 0.0, TAU, 28, Color(0.85, 0.7, 1.0, (1.0 - beat) * 0.6 * blur), 3.0)
+
+# --- STUNTS ---
+
+func stunts(delta: float):
+	# Real ones do this. Their feet stay put, and the body swings around so fast you can't see it
+	if act == "hum":
+		var ready_amount := clampf(1.0 - act_left / hum_time, 0.0, 1.0)
+		whirl += delta * (2.0 + 5.0 * ready_amount)
+		sprite.position += Vector2(8.0 + 26.0 * ready_amount, 0).rotated(whirl * TAU)
+		height_swing(ready_amount)
+	elif act == "pulse":
+		# Drops, and springs back up with every ring
+		var drop := clampf(pulse_wait / 0.38, 0.0, 1.0)
+		$Body.position.y -= 26.0 * sin(PI * drop)
+		$Body.scale *= 1.0 + 0.3 * sin(PI * drop)
+
+func height_swing(amount: float):
+	$Body.position.y -= 7.0 * amount * absf(sin(whirl * TAU))
+
+func show_stun(age: float, left: float, _delta: float):
+	# Tied itself in a knot. acting_hollow.gd does the legs
+	show_view("")
+	var down := minf(age / 0.12, 1.0) * minf(left / 0.2, 1.0)
+	$Body.scale *= Vector2(1.0 + 0.1 * down, 1.0 - 0.12 * down)
+	$Body.position.y += 5.0 * down

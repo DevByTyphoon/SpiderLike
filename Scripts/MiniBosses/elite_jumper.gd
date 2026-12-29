@@ -17,6 +17,7 @@ var crown
 
 func _init():
 	acts = "regius"
+	kick_size = 1.6
 	elite = true
 	heavy = true
 	packs = false
@@ -167,3 +168,28 @@ func land():
 
 func is_deadly() -> bool:
 	return false
+
+# --- STUNTS ---
+
+# He's an acrobat, and the flips are all his
+
+func stunts(_delta: float):
+	if state == State.LEAP:
+		# He saves the double for last
+		var flown := smoothstep(0.05, 0.94, 1.0 - state_left / leap_time)
+		show_flip(flown * (2.0 if chain == 0 else 1.0))
+		$Body.scale *= 1.0 + (0.15 if chain == 0 else 0.0) * sin(PI * flown)
+	elif state == State.REST and not elite_broken:
+		# Takes a bow
+		var bow := sin(PI * clampf(state_left / rest_time, 0.0, 1.0))
+		$Body.scale *= Vector2(1.0 - 0.16 * bow, 1.0 + 0.08 * bow)
+
+func show_stun(age: float, left: float, _delta: float):
+	# Botches the landing. Straight onto his face, with his back end stuck up in the air
+	var into := smoothstep(0.0, 0.18, age)
+	if left < 0.25:
+		into = left / 0.25
+	show_view("dive" if into > 0.4 else "", Vector2(0.5, 1.0))
+	$Body.position.y -= 8.0 * into
+	acting.yaw = 0.12 * sin(age * 3.0) * into
+	stars_left = 0.05

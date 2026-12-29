@@ -29,6 +29,11 @@ var act_total := 3.0
 var under := true
 var broke := 9.0                   # seconds since it last broke through
 var cracks := []
+var diving := 0.0                  # counts down while it goes headfirst into the water
+var splashed := false
+
+const BURST_TIME := 0.55
+const DIVE_TIME := 0.55
 
 func _init():
 	acts = "fishing"
@@ -42,6 +47,8 @@ func _init():
 func _ready():
 	super()
 	wear(PICTURE)
+	add_view("rise", PICTURE + " Rise.png", [Vector2(-0.5, -2.5), Vector2(-0.5, 2.5), Vector2(1.5, -3.5), Vector2(1.5, 3.5)])
+	add_view("dive", PICTURE + " Dive.png")
 	rising = 0.0
 	go_under()
 
@@ -68,9 +75,8 @@ func break_out(bites := true):
 	broke = 0.0
 	collision_layer = 2
 	collision_mask = 7
-	$Body.modulate = Color.WHITE
-	$Body.z_index = 0
-	sprite.scale = rest_scale * Vector2(1.5, 1.5)
+	diving = 0.0
+	splashed = false
 	splash(1.0)
 	Juice.ring(global_position, break_size + 20.0, FROST)
 	Juice.play("kill", 0.7)
@@ -81,8 +87,10 @@ func break_out(bites := true):
 func dive():
 	if under:
 		return
-	splash(0.7)
+	# It counts as underwater right away, so nothing can hit it halfway in
 	go_under()
+	diving = DIVE_TIME
+	splashed = false
 	Juice.play("swing", 0.5)
 
 func bite_near(far: float) -> bool:
@@ -100,7 +108,6 @@ func go_under():
 	buried = true
 	collision_layer = 0
 	collision_mask = 1 | 4
-	$Body.modulate = DEEP
 	close_fangs()
 
 func splash(big: float):
@@ -135,7 +142,11 @@ func _physics_process(delta):
 
 	state_left -= delta
 	broke += delta
-	if state == State.REST:
+	if diving > 0.0:
+		# The brain waits until it's all the way in
+		diving -= delta
+		velocity = velocity.move_toward(Vector2.ZERO, 3000.0 * delta)
+	elif state == State.REST:
 		# Stunned. The brain waits until it's over
 		velocity = velocity.move_toward(Vector2.ZERO, 2500.0 * delta)
 		if state_left <= 0.0:
@@ -148,9 +159,7 @@ func _physics_process(delta):
 		collision_mask = 1 | 4
 	move_and_slide()
 	update_look(delta)
-	if under:
-		$Body.scale *= 1.15
-		$Body.z_index = 0
+	show_depth()
 	queue_redraw()
 
 # --- GETTING HIT ---
@@ -188,6 +197,53 @@ func is_deadly() -> bool:
 
 # --- LOOKS ---
 
+func show_depth():
+	var tint := Color.WHITE
+	var high := 0.0
+	if diving > 0.0:
+		var done := clampf(1.0 - diving / DIVE_TIME, 0.0, 1.0)
+		if done < 0.32:
+			# A little hop first
+			high = 40.0 * sin(PI * 0.5 * done / 0.32)
+			show_view("")
+		else:
+			# Then it tips over, and goes in headfirst
+			var down := (done - 0.32) / 0.68
+			show_view("dive", Vector2(0.4, 1.0))
+			high = 40.0 * (1.0 - smoothstep(0.0, 0.45, down))
+			$Body.scale *= 1.15 - 0.75 * smoothstep(0.35, 1.0, down)
+			tint = Color.WHITE.lerp(DEEP, smoothstep(0.55, 1.0, down))
+			if down > 0.3 and not splashed:
+				splashed = true
+				splash(0.8)
+				Juice.play("hit", 0.5, -4.0)
+	elif under:
+		show_view("")
+		tint = DEEP
+		$Body.scale *= 1.15
+	elif broke < BURST_TIME:
+		# Shoots straight up out of the water, turns over at the top, and lands flat
+		var up := broke / BURST_TIME
+		flop_age = 0.0   # if it got pulled out, it flops over once it lands
+		high = 62.0 * sin(PI * up)
+		if up < 0.5:
+			show_view("rise", Vector2(0.55, 1.0))
+			$Body.scale *= 0.5 + 0.8 * smoothstep(0.0, 0.4, up)
+		else:
+			show_view("")
+			$Body.scale *= 1.3 - 0.3 * smoothstep(0.5, 1.0, up)
+	else:
+		if under:
+			show_view("")
+		if not splashed:
+			splashed = true
+			sprite.scale = rest_scale * Vector2(1.4, 1.4)
+			Juice.land(global_position)
+			Juice.shake(0.2)
+	$Body.position.y -= high
+	$Body.modulate = tint
+	$Body.z_index = 2 if high > 6.0 else 0
+
 func _draw():
 	if dead or not under or act != "crack":
 		return
@@ -203,3 +259,24 @@ func _draw():
 		if shown.size() > 1:
 			draw_polyline(shown, Color("16293f"), 6.0)
 			draw_polyline(shown, color, 3.0)
+
+# --- STUNTS ---
+
+func stunts(_delta: float):
+	pass   # show_depth() and acting_hollow.gd do all of it
+
+func show_stun(age: float, left: float, _delta: float):
+	# A fish out of water. Every flop flips it over to the other side
+	if broke < BURST_TIME:
+		return
+	var beats := age * 3.4
+	var beat := fmod(beats, 1.0)
+	var turn := 0.5 * (floorf(beats) + smoothstep(0.0, 0.75, beat))
+	if left < 0.2:
+		turn = 0.0
+	show_roll(turn)
+	tuck = 0.0
+	acting.yaw = 0.7 * sin(floorf(beats) * 2.4) * minf(left / 0.2, 1.0)
+	$Body.position.y -= 24.0 * sin(PI * minf(beat / 0.75, 1.0)) * minf(left / 0.2, 1.0)
+	if beat > 0.75 and beat < 0.8:
+		Juice.burst(global_position, Vector2.UP, 3, FROST, 180.0, 0.5)

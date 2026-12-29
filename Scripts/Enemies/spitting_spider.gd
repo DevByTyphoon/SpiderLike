@@ -100,7 +100,7 @@ func _physics_process(delta):
 	if stream_left > 0.0:
 		glow = 1.0
 	flair.anger = maxf(flair.anger, glow)
-	$Body/Look/Head.scale = Vector2.ONE * (1.0 + 0.3 * glow)
+	$Body/Look/Head.scale = Vector2.ONE * (1.0 + (0.7 * glow * glow + 0.07 * glow * sin(aim_left * 60.0 + stream_left * 70.0)))
 	if flash_left <= 0.0:
 		set_tint(Color("f2ffc4"), 0.6 * glow)
 	queue_redraw()
@@ -193,3 +193,39 @@ func _draw():
 			spot += 18.0
 	if attack == "stream":
 		draw_arc(Vector2.ZERO, 34.0 + 246.0 * ready_amount, $Body.rotation - stream_wide, $Body.rotation + stream_wide, 14, Color(color, 0.7), 3.0)
+
+# --- STUNTS ---
+
+# It's basically a balloon full of glue, and it acts like one
+
+var squirt_wait := 0.0
+
+func stunts(delta: float):
+	if state == State.LEAP:
+		# Squirts itself backward, like letting go of a balloon
+		var flown := clampf(1.0 - state_left / leap_time, 0.0, 1.0)
+		$Body.scale *= Vector2(1.35 - 0.35 * flown, 0.78 + 0.22 * flown)
+		squirt(delta, Vector2.RIGHT.rotated($Body.rotation), 1.0)
+	# Its cheeks puff up while it aims, too. That's in _physics_process
+
+func squirt(delta: float, way: Vector2, power: float):
+	squirt_wait -= delta
+	if squirt_wait <= 0.0:
+		squirt_wait = 0.05
+		Juice.burst($Body.global_position + way * 20.0, way, 3, GREEN, 25.0, 0.6 * power)
+
+func show_stun(age: float, left: float, delta: float):
+	# All the air comes out. It zips around in little loops, then blows itself back up
+	show_view("")
+	var air := 1.0 - smoothstep(0.0, 0.8, age / (age + left))
+	acting.yaw = age * 13.0 * air + 2.0 * (1.0 - air)
+	if left < 0.25:
+		acting.yaw *= left / 0.25
+	$Body.position += Vector2(26.0 * sin(age * 11.0), 17.0 * sin(age * 17.0 + 1.0)) * air
+	var size := lerpf(0.6, 1.12, air)
+	if left < 0.25:
+		var pump := 1.0 - left / 0.25
+		size = lerpf(size, 1.0, pump) + 0.28 * sin(PI * pump)
+	$Body.scale *= size
+	if air > 0.12:
+		squirt(delta, Vector2.LEFT.rotated($Body.rotation + acting.yaw), air)

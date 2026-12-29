@@ -28,6 +28,20 @@ func crouch_and_leap(back: float):
 		move_speed += Vector2(90, 0)
 	now("leap" if state == 2 else "ground")
 
+func kick():
+	# On its back. Panics at first, then slows down
+	var pace := 17.0 - 9.0 * smoothstep(0.8, 2.4, since_flop())
+	to_turn = 0.14 * sin(time * pace * 0.55)
+	to_tail = 0.25 * sin(time * pace * 0.55 + 1.0)
+	to_head = 0.2 * sin(time * pace * 0.7)
+	for n in 8:
+		pull[n] = Vector2(0.6, 0.6)
+		shift[n] = Vector2(14.0 * sin(time * pace + n * 2.1), 11.0 * cos(time * pace * 0.9 + n * 1.7)) * me.kick_size
+		hold[n] = 30.0
+
+func since_flop() -> float:
+	return me.flop_age
+
 func splay(wide: float, seconds: float):
 	# Legs slide out from the landing
 	if landed < seconds:

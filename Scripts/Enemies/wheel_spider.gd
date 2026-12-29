@@ -56,9 +56,12 @@ func _ready():
 	$Body.add_child(ball)
 
 func change_state(new_state: State, time: float):
+	var rolled := act == "roll"
 	if new_state != State.CREEP:
 		uncurl()
 	super.change_state(new_state, time)
+	if rolled and new_state == State.REST:
+		start_flop()
 
 func uncurl():
 	if act == "roll":
@@ -73,6 +76,7 @@ func show_ball(on: bool):
 	if ball == null:
 		return
 	ball.visible = on
+	ball.scale = rest_scale if ball is Sprite2D else Vector2.ONE
 	sprite.visible = not on
 	flair.visible = not on
 	$Body/Legs.visible = not on
@@ -282,7 +286,7 @@ func paint_ball():
 	Juice.dot(ball, Vector2.ZERO, 12.0, GOLD)
 
 func _draw():
-	if not dead and state == State.REST and was_rolling:
+	if not dead and state == State.REST and was_rolling and not ball.visible:
 		# Seeing stars
 		for i in 3:
 			var turn := Time.get_ticks_msec() * 0.007 + TAU * i / 3.0
@@ -298,3 +302,29 @@ func _draw():
 		var end: Vector2 = to_local(path[i + 1])
 		var color := Color(1.0, 0.95, 0.7) if locked else Color(1.0, 0.7, 0.25)
 		draw_line(from, end, Color(color, (0.1 + 0.25 * ready_amount) / (i + 1.0)), 30.0)
+
+# --- STUNTS ---
+
+var coin_turn := 0.0
+
+func stunts(_delta: float):
+	if act == "curl":
+		# Tumbles on the spot, faster and faster, until it's a wheel
+		var ready_amount := clampf(1.0 - act_left / curl_time, 0.0, 1.0)
+		show_flip(ready_amount * ready_amount * 3.0)
+		$Body.position.y -= 12.0 * absf(sin(ready_amount * ready_amount * 3.0 * PI))
+
+func show_stun(age: float, left: float, delta: float):
+	# Falls over like a coin. It wobbles around on its edge, faster and faster, until it's flat
+	show_view("")
+	if left < 0.3:
+		show_ball(false)
+		$Body.scale *= 1.0 + 0.3 * sin(PI * left / 0.3)
+		return
+	var part := clampf(age / maxf(age + left - 0.3, 0.05), 0.0, 1.0)
+	show_ball(true)
+	coin_turn += delta * lerpf(7.0, 34.0, part * part)
+	ball.rotation = coin_turn
+	ball.scale = rest_scale * Vector2(1.0, lerpf(0.32, 1.0, part))
+	ball.position = Vector2(0, -14.0 * (1.0 - part)).rotated(coin_turn) * 0.6
+	ball.material.set_shader_parameter("amount", 0.85 if flash_left > 0.0 else 0.0)

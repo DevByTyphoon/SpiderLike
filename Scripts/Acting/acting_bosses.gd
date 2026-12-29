@@ -155,6 +155,12 @@ func hive():
 
 	var mode: String = me.swarm.mode if is_instance_valid(me.swarm) else "gather"
 	now(mode)
+	# Her legs just hang there while she floats, like a jellyfish
+	for n in 8:
+		var drift: float = time * 2.4 - (n % 4) * 0.7
+		pull[n] = Vector2(0.72, 0.74) + Vector2(0.07, 0.1) * sin(drift)
+		shift[n] = Vector2(-9.0 * walking + 7.0 * sin(drift - 0.8), 5.0 * cos(drift))
+		hold[n] = 11.0
 	if mode.ends_with("_up"):
 		# Gathers them in
 		var ready_amount := ease_in(since * 1.8)
@@ -224,6 +230,15 @@ func lynx(delta: float):
 		"air":
 			# Flies like a spear, then opens up like a hand
 			var flown := clampf(1.0 - me.mode_left / me.leap_time, 0.0, 1.0)
+			if me.hopping:
+				# Springs backward like a grasshopper, with all her legs left behind
+				place_pair(0, 205.0, 24.0, 40.0)
+				place_pair(1, 168.0, 50.0, 40.0)
+				place_pair(2, 60.0, 110.0 - 40.0 * flown, 40.0)
+				place_pair(3, -120.0, 70.0 + 30.0 * flown, 40.0)
+				to_size = Vector2(1.25, 0.8)
+				landed = 0.0
+				return
 			if flown < 0.5:
 				place_pair(0, -30.0, 46.0, 40.0)
 				place_pair(1, -90.0, 56.0, 40.0)

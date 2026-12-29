@@ -34,7 +34,7 @@ func _input(event):
 	# F1 goes through the newest enemies: fishing, mirror, diving bell, wheel, cellar, then a swarm
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F1:
 		if not testing and run.menus.state == "play" and run.room_is_clear:
-			var id: String = ["fishing", "mirror", "bell", "wheel", "cellar", "swarm"][next_enemy % 6]
+			var id: String = ["ogre", "fishing", "mirror", "bell", "wheel", "cellar", "swarm"][next_enemy % 7]
 			next_enemy += 1
 			run.met.erase(id)
 			run.introduce(id)

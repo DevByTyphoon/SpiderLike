@@ -86,6 +86,7 @@ func take_nibble(push: Vector2):
 
 func die():
 	dead = true
+	show_view("")
 	queue_redraw()
 	$CollisionShape2D.set_deferred("disabled", true)
 	Juice.shake(1.0)

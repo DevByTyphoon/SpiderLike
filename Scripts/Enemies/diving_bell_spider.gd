@@ -30,6 +30,8 @@ var blow_left := 0.0
 var drop_wait := 0.0
 var reload_left := randf_range(0.8, 1.8)
 var bare_left := 0.0
+var tumble := 0.0        # how far around it has rolled inside the bubble
+var lazy_wait := randf_range(1.0, 4.0)
 var grow_left := 0.0
 var circle_side := 1.0 if randf() < 0.5 else -1.0
 
@@ -151,6 +153,8 @@ func pop(push: Vector2):
 	aim_left = 0.0
 	blow_left = 0.0
 	change_state(State.REST, 0.8)
+	start_flop()
+	tumble = 0.0
 	velocity = push * 0.4
 	flash_left = 0.1
 	Juice.ring(global_position, 95.0, AIR)
@@ -283,3 +287,38 @@ func _draw():
 			Juice.dot(self, way * spot, 3.0, color)
 			spot += 18.0
 	draw_arc(Vector2.ZERO, 54.0 + 176.0 * ready_amount, $Body.rotation - blow_wide, $Body.rotation + blow_wide, 14, Color(color, 0.7), 3.0)
+
+# --- STUNTS ---
+
+func stunts(delta: float):
+	if bubble <= 0:
+		if grow_left > 0.0:
+			# They blow it with their back end. Really
+			show_view("dive", Vector2(0.45, 1.0))
+		return
+	if aim_left > 0.0 or blow_left > 0.0:
+		# acting_hollow.gd does the big breath, and the blowing
+		tumble = 0.0
+		return
+	# Hit the bubble, and it goes around and around in there like a sock in a dryer
+	lazy_wait -= delta
+	if state == State.REST:
+		tumble += delta * 3.4
+	elif tumble > 0.0:
+		var stop := ceilf(tumble)
+		tumble = move_toward(tumble, stop, delta * 1.6)
+		if tumble >= stop:
+			tumble = 0.0
+	elif lazy_wait <= 0.0:
+		lazy_wait = randf_range(2.5, 5.0)
+		tumble = 0.001
+	if tumble > 0.0:
+		show_flip(tumble)
+
+func show_stun(age: float, left: float, _delta: float):
+	# Curls up in a ball and shivers. That water is freezing
+	show_view("")
+	var much := minf(age / 0.2, 1.0) * minf(left / 0.2, 1.0)
+	$Body.scale *= 1.0 - 0.14 * much
+	if fmod(age, 0.3) < 0.02:
+		Juice.burst(global_position, Vector2.UP, 2, AIR, 40.0, 0.4)

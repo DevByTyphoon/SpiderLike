@@ -24,6 +24,7 @@ extends "res://Scripts/Hollowfang/hollowfang_moves.gd"
 
 func _init():
 	acts = "goliath"
+	kick_size = 2.4
 	max_health = 22
 	bulk = 5
 	heavy = true
@@ -184,3 +185,49 @@ func _draw():
 	for i in guard:
 		var whole := i < guard - cracks and mode != "stunned"
 		draw_rect(Rect2(corner + Vector2(wide * i + 1.0, 11), Vector2(wide - 3.0, 5)), Color("ffd24a") if whole else Color("3a302a"))
+
+# --- STUNTS ---
+# He's way too heavy to flip. Everything he does is about how big he is
+
+func stunts(_delta: float):
+	match mode:
+		"wind_pounce", "wind_cast", "wind_hiss", "roar", "wind_swipe":
+			if acting.since > 0.1:
+				show_view("rise", Vector2(0.75, 1.0))
+		"air":
+			# Goes up face first, and comes down flat on top of you
+			var flown := clampf(1.0 - mode_left / leap_time, 0.0, 1.0)
+			if flown < 0.45:
+				show_view("rise", Vector2(0.75, 1.0))
+			else:
+				$Body.scale *= 1.0 + 0.12 * sin(PI * flown)
+		"wind_kick":
+			show_view("dive", Vector2(0.6, 1.0))
+		"cast":
+			# Sticks his back end up to kick the hairs off
+			if pattern in ["spiral", "storm"]:
+				show_view("dive", Vector2(0.6, 1.0))
+		"stunned":
+			topple()
+
+var toppled := false
+
+func topple():
+	# He goes over like a tree. Slowly, then all at once
+	var age := stun_time - mode_left
+	var turn := 0.5
+	if age < 0.55:
+		toppled = false
+		turn = 0.5 * pow(age / 0.55, 2.6)
+		$Body.position.y -= 14.0 * sin(PI * age / 0.55)
+	elif mode_left < 0.4:
+		turn = 1.0 - 0.5 * mode_left / 0.4
+		$Body.position.y -= 20.0 * sin(PI * mode_left / 0.4)
+	elif not toppled:
+		toppled = true
+		Juice.shake(0.9)
+		Juice.play("slam", 0.55, 1.0)
+		Juice.crack(global_position, 90.0)
+		Juice.burst(global_position, Vector2.UP, 30, Color.LIGHT_GRAY, 180.0, 1.2)
+	show_roll(turn)
+	tuck = 0.0

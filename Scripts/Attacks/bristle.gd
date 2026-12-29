@@ -9,6 +9,7 @@ var color := Color.WHITE
 var life := 0.24
 var kind := "bristles"
 
+
 func _ready():
 	material = Juice.bright
 	add_to_group("shots")

@@ -27,6 +27,7 @@ var drop_left := 0.0
 
 func _init():
 	acts = "landlord"
+	kick_size = 1.6
 	door_size = 1.45
 	elite = true
 	heavy = true
@@ -190,6 +191,7 @@ func crash():
 	else:
 		# Head first into a wall. This is your big opening
 		change_state(State.REST, 2.0)
+		start_flop()
 
 # --- EVICTION ---
 
@@ -224,6 +226,7 @@ func dive():
 	run_left = 1.0
 	start_digging()
 	digging = 0.26
+	dig_total = 0.26
 
 func burst_out():
 	bursts += 1
@@ -262,6 +265,8 @@ func break_elite():
 	super.break_elite()
 
 func _draw():
+	if not dead:
+		paint_stars()
 	if dead or act != "rush_wind":
 		return
 	# The path he's about to take
@@ -271,3 +276,26 @@ func _draw():
 	draw_colored_polygon(PackedVector2Array([side, far + side, far - side, -side]), Color(1.0, 0.3, 0.2, 0.08 + 0.2 * ready_amount))
 	draw_line(side, far + side, Color(1.0, 0.35, 0.25, 0.7), 3.0)
 	draw_line(-side, far - side, Color(1.0, 0.35, 0.25, 0.7), 3.0)
+
+# --- STUNTS ---
+# A grumpy old man. Slow to get going, and even slower to get back up
+
+func stunts(_delta: float):
+	if act == "stomp" and act_left < 0.42:
+		# Hauls himself all the way up to bring both fists down
+		show_view("rise", Vector2(0.7, 1.0))
+		$Body.position.y -= 16.0 * clampf((0.42 - act_left) / 0.3, 0.0, 1.0)
+		$Body.scale *= 1.0 + 0.14 * clampf((0.42 - act_left) / 0.3, 0.0, 1.0)
+	elif act == "rush":
+		# Barrels along, bouncing on his old knees
+		$Body.position.y -= 9.0 * absf(sin(act_left * 26.0))
+		acting.yaw = 0.06 * sin(act_left * 26.0)
+
+func show_stun(age: float, left: float, _delta: float):
+	# His legs give out and he drops in a heap. acting_hollow.gd gets him back up
+	show_view("")
+	if age < 0.2:
+		$Body.position.y -= 14.0 * sin(PI * age / 0.2)
+	elif left > 0.4:
+		$Body.position.y += 4.0
+	stars_left = 0.05 if left > 0.5 else 0.0

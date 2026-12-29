@@ -3,6 +3,7 @@ extends CharacterBody2D
 const Flair := preload("res://Scripts/Body/flair.gd")
 const Room := preload("res://Scripts/Misc/room.gd")
 const EnemyActing := preload("res://Scripts/Misc/enemy_acting.gd")
+const Views := preload("res://Scripts/Body/views.gd")
 
 enum State { CREEP, CROUCH, LEAP, REST }
 
@@ -89,6 +90,11 @@ func _ready():
 	$Body.add_child(flair)
 	flair.setup(sprite, eye_spots, eye_shine, true)
 	acting = EnemyActing.new(self, acts)
+	if Views.ART.has(acts):
+		var art: Array = Views.ART[acts]
+		add_view("rise", art[0] + " Rise.png", art[1])
+		add_view("dive", art[0] + " Dive.png")
+		add_view("belly", art[0] + " Belly.png")
 	if "acting" in $Body/Legs:
 		$Body/Legs.acting = acting
 	$Body.scale = Vector2(0.15, 0.15)
@@ -132,6 +138,42 @@ func wear(picture: String) -> bool:
 		else:
 			found = false
 	return found
+
+# --- OTHER VIEWS ---
+# Extra pictures for when it isn't flat on the ground, like diving, rearing up, or hanging.
+# show_view("dive") swaps to one, and show_view("") goes back to normal
+
+var views := {}                  # name -> [picture, where its eyes are]
+var view := ""
+var view_picture: Sprite2D
+var hip_squash := Vector2.ONE    # pulls the tops of the legs in, to match the picture
+
+func add_view(view_name: String, file: String, eyes := []):
+	if not ResourceLoader.exists(file):
+		return
+	if view_picture == null:
+		view_picture = Sprite2D.new()
+		view_picture.use_parent_material = true
+		view_picture.visible = false
+		sprite.add_child(view_picture)
+	views[view_name] = [load(file), eyes]
+
+func show_view(view_name: String, squash := Vector2.ONE):
+	if not views.has(view_name):
+		view_name = ""
+		squash = Vector2.ONE
+	hip_squash = squash
+	if view_name == view:
+		return
+	view = view_name
+	var flat := view == ""
+	sprite.get_node("Abdomen").visible = flat
+	sprite.get_node("Head").visible = flat
+	if view_picture != null:
+		view_picture.visible = not flat
+		if not flat:
+			view_picture.texture = views[view][0]
+	flair.eyes = eye_spots if flat else views[view][1]
 
 func set_tint(color: Color, amount: float):
 	sprite.material.set_shader_parameter("tint", color)
@@ -248,7 +290,18 @@ func close_fangs():
 
 # --- LOOKS ---
 
+func paint_stars():
+	if stars_left <= 0.0:
+		return
+	for i in 3:
+		var turn := Time.get_ticks_msec() * 0.007 + TAU * i / 3.0
+		var spot := (Vector2(0, -32) + Vector2(cos(turn) * 22.0, sin(turn) * 8.0)) * kick_size
+		Juice.dot(self, spot, 4.5, Color("2a1c10"))
+		Juice.dot(self, spot, 2.5, Color("ffe27a"))
+
 func _draw():
+	if not dead:
+		paint_stars()
 	if state != State.CROUCH or dead:
 		return
 	var ready_amount := clampf(1.0 - state_left / crouch_time, 0.0, 1.0)
@@ -279,7 +332,7 @@ func update_look(delta):
 	sprite.position = rest_position + tremble + acting.move
 
 	step_time += delta * speed
-	sprite.rotation = rest_rotation + sin(step_time * 25.0) * 0.05 * speed + acting.turn
+	sprite.rotation = rest_rotation + sin(step_time * 25.0) * 0.05 * speed + acting.turn + acting.yaw
 
 	flash_left -= delta
 	var about_to_leap := state == State.CROUCH and state_left <= lock_time
@@ -312,6 +365,110 @@ func update_look(delta):
 	if health == 1 and max_health > 1 and drip_wait <= 0.0 and velocity.length() > 20.0:
 		drip_wait = 0.25
 		Juice.drip(global_position, normal_color)
+	run_stunts(delta)
+
+# --- STUNTS ---
+# What makes each spider move like itself. None of it changes what hits you.
+# stunts() is for its attacks, and show_stun() is for when it's stunned.
+# Every spider has its own version of both. These are the pieces they can use:
+#   show_flip(1.0)   head over heels. 1.0 is all the way around, and -1.0 is backward
+#   show_roll(1.0)   sideways, like a barrel
+#   show_rear()      rears up with its fangs out
+#   show_view("dive", Vector2(0.45, 1.0))   back end up in the air
+#   acting.yaw       spins the whole spider around, legs and all
+#   start_flop()     starts show_stun(), until the stun is over
+
+const KNOCK_TIME := 0.34
+
+var tuck := 0.0          # 1 = legs pulled in tight
+var flare := 0.0         # 1 = front legs thrown up in the air
+var flopping := false
+var flop_age := 0.0
+var kicking := false
+var knock_left := 0.0    # tumbling from a hard hit
+var kick_size := 1.0     # bigger spiders kick bigger
+var floppy := true
+var stars_left := 0.0
+
+func stunts(_delta: float):
+	# The jumping spider hunts like a cat. Low to the ground, then one long stretch
+	if state == State.CROUCH:
+		var ready_amount := clampf(1.0 - state_left / maxf(crouch_time, 0.05), 0.0, 1.0)
+		$Body.scale *= Vector2(1.0 - 0.12 * ready_amount, 1.0 + 0.1 * ready_amount)
+	elif state == State.LEAP:
+		var flown := clampf(1.0 - state_left / leap_time, 0.0, 1.0)
+		$Body.scale *= Vector2(1.0 + 0.3 * sin(PI * flown), 1.0 - 0.14 * sin(PI * flown))
+	elif state == State.REST and knock_left > 0.0:
+		# A hard hit spins it around on the floor
+		acting.yaw = TAU * pow(knock_left / KNOCK_TIME, 2.0)
+
+func show_stun(age: float, left: float, _delta: float):
+	# Staggers around, seeing stars. Every spider has its own version of this
+	show_view("")
+	var much := minf(age / 0.15, 1.0) * minf(left / 0.25, 1.0)
+	acting.yaw = 0.55 * sin(age * 5.5) * much
+	$Body.position += Vector2(9.0 * sin(age * 5.0), 6.0 * sin(age * 7.5)) * much
+	stars_left = 0.05
+
+func run_stunts(delta: float):
+	tuck = 0.0
+	flare = 0.0
+	kicking = false
+	acting.yaw = 0.0
+	knock_left -= delta
+	stars_left -= delta
+	if dead or not floppy:
+		return
+	if flopping and state == State.REST and state_left > 0.0:
+		flop_age += delta
+		show_stun(flop_age, state_left, delta)
+		return
+	flopping = false
+	show_view("")
+	stunts(delta)
+
+func start_flop():
+	if floppy and views.has("belly"):
+		flopping = true
+		flop_age = 0.0
+
+func show_rear():
+	show_view("rise", Vector2(0.7, 1.0))
+	flare = 1.0
+
+func show_flip(turns: float):
+	# The body gets shorter as it tips up, and a new picture takes over at each quarter
+	var angle := fposmod(turns, 1.0) * TAU
+	var flat := cos(angle)
+	var steep := sin(angle)
+	if absf(flat) > 0.7:
+		show_view("" if flat > 0.0 else "belly")
+		$Body.scale.x *= lerpf(0.72, 1.0, (absf(flat) - 0.7) / 0.3) * signf(flat)
+	else:
+		show_view("dive" if steep > 0.0 else "rise", Vector2(0.45, 1.0))
+		$Body.scale *= lerpf(0.95, 1.12, (absf(steep) - 0.7) / 0.3)
+	tuck = absf(sin(angle * 0.5))
+
+func show_roll(turns: float):
+	var flat := cos(fposmod(turns, 1.0) * TAU)
+	show_view("" if flat > 0.0 else "belly")
+	$Body.scale.y *= maxf(absf(flat), 0.3)
+	tuck = 0.8 * (1.0 - absf(flat))
+
+func show_flop(age: float, left: float):
+	# Rolls onto its back, kicks, then flips itself over again just in time
+	var turn := 0.5
+	var high := 0.0
+	if age < 0.22:
+		turn = 0.5 * age / 0.22
+		high = sin(PI * age / 0.22)
+	elif left < 0.24:
+		turn = 1.0 - 0.5 * left / 0.24
+		high = sin(PI * left / 0.24)
+	else:
+		kicking = true
+	show_roll(turn)
+	$Body.position.y -= high * 26.0 * kick_size
 
 # --- HEALTH ---
 
@@ -336,6 +493,8 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 	velocity = push
 	close_fangs()
 	change_state(State.REST, 0.35)
+	if push.length() >= 500.0 or charge >= 0.2:
+		knock_left = KNOCK_TIME
 	flash_left = 0.08
 	set_tint(Color.WHITE, 0.85)
 	sprite.scale = rest_scale * Vector2(0.6, 1.4)
@@ -347,6 +506,7 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 
 	if health <= 0:
 		dead = true
+		show_view("")
 		queue_redraw()
 		$CollisionShape2D.set_deferred("disabled", true)
 		Juice.shake(0.8)
@@ -427,6 +587,7 @@ func break_elite():
 	elite_guard += 1
 	close_fangs()
 	change_state(State.REST, 1.9)
+	start_flop()
 	elite_broken = true
 	Juice.wipe_bullets(global_position, 420.0)
 	Juice.ring(global_position, 180.0, Color("ffd24a"))
@@ -452,7 +613,10 @@ func daze(seconds: float):
 		return
 	if state != State.REST:
 		change_state(State.REST, 0.0)
-	state_left = seconds * resist * (0.5 if champion else 1.0)
+	# A short stun never cuts a longer one off early
+	state_left = maxf(state_left, seconds * resist * (0.5 if champion else 1.0))
+	if state_left > 0.6:
+		start_flop()
 	resist = maxf(resist * 0.5, 0.12)
 
 func join_pack(delay: float, offset: Vector2):
@@ -472,6 +636,8 @@ func stun(seconds: float):
 		return
 	close_fangs()
 	change_state(State.REST, seconds)
+	if seconds > 0.6:
+		start_flop()
 
 func chip(amount: int, color: Color):
 	# Damage from poison, zaps, and flies. It hurts without interrupting

@@ -212,3 +212,35 @@ func _draw():
 		# A dot on every bounce
 		for i in range(1, line.size() - 1):
 			Juice.dot(self, line[i], 6.0, color)
+
+# --- STUNTS ---
+
+func stunts(_delta: float):
+	if aim_left > 0.0 and aim_left < aim_time * 0.85:
+		# Does a handstand, to point all its mirrors at the light
+		var ready_amount := 1.0 - aim_left / aim_time
+		show_view("dive", Vector2(0.45, 1.0))
+		flare = 0.6
+		$Body.scale *= 1.0 + 0.25 * ready_amount
+		$Body.position.y -= 10.0 * ready_amount
+	elif fired < 0.5 and state != State.REST:
+		# Spins like a disco ball when it goes off
+		var left := 1.0 - fired / 0.5
+		acting.yaw = -TAU * 1.5 * left * left
+		$Body.position.y -= 12.0 * sin(PI * left)
+
+func show_stun(age: float, left: float, _delta: float):
+	# Goes stiff and tips right over like a statue, then rocks until it's still
+	var turn := 0.5
+	if age < 0.3:
+		turn = 0.5 * pow(age / 0.3, 3.0)
+	elif left < 0.2:
+		turn = 1.0 - 0.5 * left / 0.2
+	else:
+		var rock := 0.09 * exp(-4.0 * (age - 0.3)) * sin((age - 0.3) * 24.0)
+		turn = 0.5 + rock
+		if age < 0.33:
+			Juice.burst(global_position, Vector2.UP, 3, Color("e8f8ff"), 180.0, 0.7)
+	show_roll(turn)
+	tuck = 0.0
+	acting.yaw = 0.5 * minf(age / 0.3, 1.0) * minf(left / 0.2, 1.0)

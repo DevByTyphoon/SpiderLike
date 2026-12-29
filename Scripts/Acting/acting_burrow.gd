@@ -1,5 +1,5 @@
 extends "res://Scripts/Acting/acting_den.gd"
-# Poses for the wheel spider, the cellar spider, and Hollowfang.
+# Poses for the wheel spider, the cellar spider, the ogre spider, and Hollowfang.
 # It is one part of enemy_acting.gd. The parts stack up, and this one can use everything in the parts before it.
 
 # --- OLD BURROW ---
@@ -43,6 +43,39 @@ func cellar():
 			turn_speed += 5.0
 		dizzy(1.0, 0.8)
 
+func ogre():
+	if me.fallen:
+		# On its back, kicking at nothing
+		now("fallen")
+		to_turn = 0.16 * sin(time * 9.0)
+		to_tail = 0.3 * sin(time * 9.0 + 1.0)
+		for n in 8:
+			pull[n] = Vector2(0.62, 0.62)
+			shift[n] = Vector2(15.0 * sin(time * 17.0 + n * 2.1), 12.0 * cos(time * 15.0 + n * 1.7))
+			hold[n] = 30.0
+	else:
+		# Hanging head down, with its back legs up on the thread
+		now("hang")
+		to_turn = 0.05 * sin(time * 2.6)
+		to_move = Vector2(2.0 * sin(time * 1.9), 0)
+		place_pair(3, -88.0, 7.0, 18.0)
+		place_pair(2, -58.0, 30.0 + 3.0 * sin(time * 2.0), 18.0)
+		place_pair(1, 34.0, 44.0 + 3.0 * cos(time * 2.3), 18.0)
+		if me.above:
+			# Holding the net between its front feet
+			place_pair(0, 72.0 + 3.0 * sin(time * 3.0), 18.0, 18.0)
+		else:
+			place_pair(0, 64.0 + 8.0 * sin(time * 5.0), 36.0 + 7.0 * cos(time * 4.0), 18.0)
+		if me.act == "climb" and not me.above:
+			# Hand over hand, back up
+			for n: int in [2, 3, 6, 7]:
+				var lap := time * 15.0 + n * 2.4
+				place(n, -62.0 + 26.0 * sin(lap), 9.0, 30.0)
+		elif me.state == 3:
+			to_turn = 0.3 * sin(time * 11.0)
+			for n in 8:
+				nudge(n, Vector2(6.0 * sin(time * 19.0 + n * 2.0), 5.0 * cos(time * 17.0 + n)))
+
 func goliath():
 	# Heavy. Every step rocks him, and nothing about him is quick
 	var step := sin(walk * 0.055)
@@ -83,18 +116,15 @@ func goliath():
 			feet(0, Vector2(1.0, 1.0 + 0.5 * lift), Vector2(10.0 * lift, 0), 20.0)
 			feet(1, Vector2(1.0, 1.0 + 0.2 * lift), Vector2(8.0 * lift, 0), 20.0)
 		"stunned":
-			# Folds up. His legs slide out from under him
+			# On his back, with those huge legs slowly pawing at the air
 			if fresh:
-				turn_speed += 3.0
 				tail_speed += 6.0
-			var down := ease_in(since * 3.0) * clampf(me.mode_left * 2.5, 0.0, 1.0)
-			to_size = Vector2(1.0 + 0.09 * down, 1.0 - 0.13 * down)
-			to_turn = 0.1 * down * sin(time * 3.0)
-			to_head = 0.32 * down + 0.08 * sin(time * 3.0)
-			to_tail = 0.3 * down
 			for n in 8:
-				pull[n] = Vector2(1.0 + 0.1 * down, 1.0 + (0.24 if n < 4 else 0.12) * down)
-				hold[n] = 14.0
+				var part: float = time * 3.6 + n * 0.8
+				pull[n] = Vector2(0.72, 0.72)
+				shift[n] = Vector2(24.0 * sin(part), 18.0 * cos(part * 0.9))
+				hold[n] = 12.0
+			to_tail = 0.1 * sin(time * 3.0)
 		"rest":
 			splay(0.2, 0.6)
 			to_size = Vector2(1.02, 0.97 + 0.04 * sin(time * 5.0))

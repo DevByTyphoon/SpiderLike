@@ -10,6 +10,11 @@ var combo := 0
 var combo_left := 0.0
 var rip_left := 0.0
 
+
+var acting
+var safe_until := 0
+var glued_until := 0
+
 var lunge_way := Vector2.RIGHT
 var lunge_total := 0.2
 var lunge_pace := 0.0
@@ -135,15 +140,3 @@ func riposte():
 	get_tree().call_group("items", "on_perfect")
 	acting.on_riposte()
 	hit_around(210.0, bite_damage + 2 + extra(), 1.4, "")
-
-# --- LOOKS ---
-
-var acting
-
-# --- HEALTH ---
-
-var safe_until := 0
-
-# --- GLUE ---
-
-var glued_until := 0

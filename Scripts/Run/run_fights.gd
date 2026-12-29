@@ -39,8 +39,8 @@ func fight(cell: Dictionary):
 func spawn(champion: bool, scene: PackedScene, id := ""):
 	var spot: Vector2 = room.free_spot(player.global_position, 300.0)
 
-	# A burrow opens up first, so you get a warning. Trapdoors only puff some dirt
-	if scene != trapdoor_scene:
+	# A burrow opens up first, so you get a warning. Trapdoors only puff some dirt, and ogres come from above
+	if scene != trapdoor_scene and not scene.resource_path.contains("ogre"):
 		room.dig_hole(spot)
 	Juice.burst(spot, Vector2.UP, 10, Color.LIGHT_GRAY, 180.0, 0.4)
 	await pause(0.6)
@@ -107,13 +107,14 @@ const KINDS := {
 	"bell": ["res://Scenes/Enemies/diving_bell_spider.tscn", "Diving Bell Spider", "Pop its bubble before it can be hurt"],
 	"mirror": ["res://Scenes/Enemies/mirror_spider.tscn", "Mirror Spider", "Don't shoot while its back is shiny"],
 	"fishing": ["res://Scenes/Enemies/fishing_spider.tscn", "Fishing Spider", "Watch for shadows under the ice"],
+	"ogre": ["res://Scenes/Enemies/ogre_spider.tscn", "Ogre-Faced Spider", "If a shadow has eyes, move. Or slam it"],
 }
 
 # Which enemies live on each floor, and how common they are. Every floor only has its own.
 # On floor 1, one new kind joins every fight, in this order
 const ROSTERS := {
 	"Mossy Den": {"jumper": 10.0, "swarm": 2.0, "spitter": 3.5},
-	"Old Burrow": {"trapdoor": 4.0, "wheel": 4.5, "cellar": 3.0},
+	"Old Burrow": {"trapdoor": 4.0, "wheel": 4.5, "cellar": 3.0, "ogre": 3.0},
 	"Cold Hollow": {"bell": 6.0, "mirror": 5.0, "fishing": 4.0},
 	# These are all borrowed. The Nest doesn't have its own spiders yet
 	"The Nest": {"jumper": 8.0, "trapdoor": 3.5, "spitter": 5.0, "swarm": 2.0, "wheel": 1.5, "cellar": 1.5},
@@ -124,7 +125,7 @@ var new_this_wave := false
 var coming := {}   # how many of each are still climbing out
 
 # No more than this many at once
-const MOST := {"trapdoor": 5, "wheel": 4, "cellar": 3, "bell": 4, "mirror": 3, "fishing": 3}
+const MOST := {"trapdoor": 5, "wheel": 4, "cellar": 3, "bell": 4, "mirror": 3, "fishing": 3, "ogre": 2}
 
 func pick_kind() -> String:
 	var roster: Dictionary = ROSTERS[room.theme.name]

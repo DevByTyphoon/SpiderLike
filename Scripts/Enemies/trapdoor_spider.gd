@@ -11,7 +11,7 @@ extends "res://Scripts/Enemies/jumping_spider.gd"
 @export var trip_range := 125.0   # how close you can get before it wakes up
 @export var patience := 1.1       # seconds before it tunnels closer to you
 @export var tunnel_speed := 360.0
-@export var dig_time := 0.4
+@export var dig_time := 0.6
 @export var caught_stun := 1.3    # how long it's stunned if you dig it up first
 
 const BURST_RADIUS := 50.0
@@ -34,6 +34,9 @@ var attack_wait := 0.0
 var throw_left := 0.0
 var side := 1.0 if randf() < 0.5 else -1.0
 var digging := 0.0
+var dig_total := 0.6     # how long this dig takes
+var dig_angle := 0.0     # which way it was facing when it started
+var bursting := false    # on its way out of the hole
 
 var door := 0.0          # how far open the lid is
 var door_speed := 0.0
@@ -106,17 +109,32 @@ func _physics_process(delta):
 	move_and_slide()
 	update_look(delta)
 	if digging > 0.0:
-		# Jumps up, then dives headfirst down his own hole
-		var done := clampf(1.0 - digging / dig_time, 0.0, 1.0)
-		if done < 0.4:
-			$Body.position.y -= 34.0 * sin(PI * done / 0.4)
+		show_dig()
+	elif bursting:
+		# Comes out face first, then levels off
+		if state != State.LEAP:
+			bursting = false
+			show_view("")
 		else:
-			var down := (done - 0.4) / 0.6
-			$Body.scale *= 1.0 - 0.66 * down
-			$Body.rotation += 1.6 * delta * strafe
-			$Body/Look.modulate = Color.WHITE.lerp(Color(0.16, 0.13, 0.13), down)
-			$Body/Legs.modulate = $Body/Look.modulate
+			var flown := clampf(1.0 - state_left / leap_time, 0.0, 1.0)
+			$Body.scale *= 0.5 + 0.5 * smoothstep(0.0, 0.4, flown)
+			show_view("rise" if flown < 0.5 else "", Vector2(0.55, 1.0))
 	queue_redraw()
+
+func show_dig():
+	# Turns all the way around, hops, and goes down its own hole headfirst
+	var done := clampf(1.0 - digging / dig_total, 0.0, 1.0)
+	$Body.rotation = dig_angle + PI * smoothstep(0.0, 0.4, done) * strafe
+	if done < 0.5:
+		show_view("")
+		$Body.position.y -= 34.0 * sin(PI * 0.5 * maxf(done - 0.2, 0.0) / 0.3)
+		return
+	var down := (done - 0.5) / 0.5
+	show_view("dive", Vector2(0.4, 1.0))
+	$Body.position.y -= 34.0 * (1.0 - smoothstep(0.0, 0.45, down))
+	$Body.scale *= 1.1 - 0.75 * smoothstep(0.3, 1.0, down)
+	$Body/Look.modulate = Color.WHITE.lerp(Color(0.16, 0.13, 0.13), smoothstep(0.3, 1.0, down))
+	$Body/Legs.modulate = $Body/Look.modulate
 
 # --- UNDERGROUND ---
 
@@ -153,6 +171,7 @@ func wake_up():
 
 func burst_out():
 	unbury()
+	bursting = true
 	leap()
 	Juice.play("slam", 1.5, -6.0)
 	Juice.fire_ring(global_position, 12, 180.0, 0, randf() * TAU, 0.0, 2.6)
@@ -349,6 +368,8 @@ func run_home(delta):
 
 func start_digging():
 	digging = dig_time
+	dig_total = dig_time
+	dig_angle = $Body.rotation
 	door = 0.0
 	door_speed = 30.0
 	if not is_instance_valid(lid):
@@ -362,6 +383,7 @@ func bury():
 	roaming = false
 	throw_left = 0.0
 	$Body.hide()
+	show_view("")
 	change_state(State.CREEP, 0.0)
 	settle()
 
@@ -380,6 +402,7 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 	super.take_damage(amount, push, charge)
 	if caught and not dead:
 		change_state(State.REST, caught_stun)
+		start_flop()
 
 func chip(amount: int, color: Color):
 	if not buried:
@@ -395,6 +418,8 @@ func stun(seconds: float):
 
 func stop_digging():
 	digging = 0.0
+	bursting = false
+	show_view("")
 	$Body/Look.modulate = Color.WHITE
 	$Body/Legs.modulate = Color.WHITE
 
@@ -518,3 +543,16 @@ func _exit_tree():
 
 func _draw():
 	pass
+
+# --- STUNTS ---
+
+func stunts(_delta: float):
+	if state == State.LEAP and not bursting:
+		# Comes at you with its jaws wide open, the whole way
+		show_view("rise", Vector2(0.7, 1.0))
+		var flown := clampf(1.0 - state_left / leap_time, 0.0, 1.0)
+		$Body.scale *= 1.0 + 0.2 * flown
+
+func show_stun(age: float, left: float, _delta: float):
+	# Like a turtle. It can't stand being out of its hole, and it really can't stand being upside down
+	show_flop(age, left)

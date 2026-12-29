@@ -53,6 +53,8 @@ func look_for_prey():
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if enemy.dead or enemy.global_position.distance_to(position) > 34.0 + enemy.girth:
 			continue
+		if "above" in enemy and enemy.above:
+			continue   # up on the ceiling, out of reach
 		enemy.take_damage(owner_spider.web_damage, Vector2.ZERO, 0.0)
 		get_tree().call_group("items", "on_hit", enemy)
 		get_tree().call_group("style", "on_move", "web")

@@ -20,6 +20,7 @@ var effects
 
 func _init():
 	acts = "rattlejaw"
+	kick_size = 1.6
 	elite = true
 	heavy = true
 	packs = false
@@ -222,3 +223,46 @@ func _draw():
 	var way := Vector2.RIGHT.rotated($Body.rotation)
 	var ready_amount := 1.0 - act_left / 0.65
 	draw_line(way * 44.0, way * 700.0, Color(0.9, 1.0, 0.3, 0.15 + 0.5 * ready_amount), 3.0 + 5.0 * ready_amount)
+
+# --- STUNTS ---
+
+# He's a machine. Nothing about him bends
+
+var misfire := 0.0
+var misfire_wait := 0.0
+
+func stunts(_delta: float):
+	if state == State.LEAP:
+		# Goes straight up like a piston, and comes straight down
+		var flown := clampf(1.0 - state_left / leap_time, 0.0, 1.0)
+		$Body.scale *= Vector2(1.0, 1.0) * (1.0 + 0.12 * sin(PI * flown))
+		tuck = 0.8 * sin(PI * flown)
+	elif act == "gun_wind":
+		# Ka-chunk, ka-chunk, ka-chunk. Locks into place one notch at a time
+		var notch := floorf(3.0 * clampf(1.0 - act_left / 0.65, 0.0, 0.99))
+		$Body/Look/Head.position.x = -2.0 * notch
+		sprite.position += Vector2.LEFT.rotated(0.0) * 4.0 * notch
+	elif act == "gun":
+		$Body/Look/Head.position.x = move_toward($Body/Look/Head.position.x, 3.0, 1.2)
+	elif act == "wheel_wind":
+		# Ratchets backward, click, click, click
+		var clicks := floorf(5.0 * clampf(1.0 - act_left / 0.55, 0.0, 0.99))
+		acting.yaw = -0.3 * clicks * circle_side
+	else:
+		$Body/Look/Head.position.x = move_toward($Body/Look/Head.position.x, 0.0, 0.5)
+
+func show_stun(age: float, left: float, delta: float):
+	# The engine dies. It keeps trying to start again
+	show_view("")
+	misfire -= delta
+	misfire_wait -= delta
+	if misfire_wait <= 0.0:
+		misfire_wait = randf_range(0.28, 0.5)
+		misfire = 0.1
+		var nose: Vector2 = global_position + Vector2.RIGHT.rotated($Body.rotation) * 50.0
+		Juice.burst(nose, Vector2.UP, 7, Color("6a6a5c"), 60.0, 0.8)
+		Juice.play("hit", randf_range(0.5, 0.7), -9.0)
+	$Body/Look/Head.position.x = lerpf($Body/Look/Head.position.x, -4.0, 0.1)
+	acting.yaw = 0.1 * minf(age * 3.0, 1.0) * minf(left / 0.2, 1.0)
+	if misfire > 0.0:
+		$Body.position.y -= 7.0
