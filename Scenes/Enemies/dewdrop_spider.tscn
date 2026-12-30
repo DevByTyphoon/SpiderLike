@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/Enemies/dewdrop_spider.gd" id="1_brain"]
+[ext_resource type="Script" uid="uid://cwnsuvfc4ppwh" path="res://Scripts/Body/fangs.gd" id="2_fangs"]
+[ext_resource type="Script" uid="uid://bu1d5y1pmi8ht" path="res://Scripts/Body/legs.gd" id="3_legs"]
+[ext_resource type="Texture2D" path="res://Assets/Sprites/Enemies/Dewdrop Spider/Dewdrop Spider Abdomen.png" id="4_back"]
+[ext_resource type="Texture2D" path="res://Assets/Sprites/Enemies/Dewdrop Spider/Dewdrop Spider Head.png" id="5_head"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(14, 13)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bite"]
+size = Vector2(14.5, 21.5)
+
+[node name="DewdropSpider" type="CharacterBody2D"]
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("1_brain")
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Fangs" type="Node2D" parent="Body"]
+script = ExtResource("2_fangs")
+
+[node name="Look" type="Node2D" parent="Body"]
+scale = Vector2(1.7, 1.7)
+
+[node name="Abdomen" type="Sprite2D" parent="Body/Look"]
+texture = ExtResource("4_back")
+
+[node name="Head" type="Sprite2D" parent="Body/Look"]
+texture = ExtResource("5_head")
+
+[node name="Legs" type="Node2D" parent="Body"]
+script = ExtResource("3_legs")
+style = "Dewdrop"
+leg_color = Color(0.36, 0.38, 0.5, 1)
+outline_color = Color(0.08, 0.08, 0.13, 1)
+hairs = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(7, 0)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="HitArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitArea"]
+position = Vector2(25, 0)
+shape = SubResource("RectangleShape2D_bite")

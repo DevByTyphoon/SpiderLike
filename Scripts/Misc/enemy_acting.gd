@@ -1,4 +1,4 @@
-extends "res://Scripts/Acting/acting_hollow.gd"
+extends "res://Scripts/Acting/acting_nest.gd"
 # How every enemy acts. Like acting.gd for the wolf spider, this only changes how they
 # LOOK. It never changes when they attack, how fast they are, or what hits you.
 #
@@ -14,6 +14,7 @@ extends "res://Scripts/Acting/acting_hollow.gd"
 #   acting_burrow.gd     Poses for the wheel spider, the cellar spider, and Hollowfang.
 #   acting_bosses.gd     Poses for the mini bosses, and the lynx boss.
 #   acting_hollow.gd     Poses for the Cold Hollow spiders.
+#   acting_nest.gd       Poses for the molting spider, the peacock spider, and The Nest.
 
 func _init(spider, new_kind: String):
 	me = spider
@@ -70,6 +71,18 @@ func update(delta: float):
 			fishing()
 		"ogre":
 			ogre()
+		"molting":
+			molting()
+		"peacock":
+			peacock(delta)
+		"sling":
+			sling()
+		"bolas":
+			bolas()
+		"pelican":
+			pelican()
+		"dewdrop":
+			dewdrop()
 		"goliath":
 			goliath()
 		"lynx":

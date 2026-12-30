@@ -1,13 +1,13 @@
 [gd_scene format=3 uid="uid://8n2335qqixad"]
 
-[ext_resource type="PackedScene" path="res://Scenes/Enemies/ogre_spider.tscn" id="1_r5l72"]
+[ext_resource type="PackedScene" path="res://Scenes/Enemies/molting_spider.tscn" id="2_r5l72"]
 [ext_resource type="PackedScene" uid="uid://hvrga87r4mmu" path="res://Scenes/Player.tscn" id="2_sasra"]
 
 [node name="Test Scene" type="Node" unique_id=572178593]
-
-[node name="OgreSpider" parent="." unique_id=135444302 instance=ExtResource("1_r5l72")]
 
 [node name="Player" parent="." unique_id=2098768805 instance=ExtResource("2_sasra")]
 position = Vector2(2, 143)
 charge_time = 0.6
 charged_damage = 3
+
+[node name="MoltingSpider" parent="." unique_id=1385925406 instance=ExtResource("2_r5l72")]

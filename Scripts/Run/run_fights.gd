@@ -108,16 +108,21 @@ const KINDS := {
 	"mirror": ["res://Scenes/Enemies/mirror_spider.tscn", "Mirror Spider", "Don't shoot while its back is shiny"],
 	"fishing": ["res://Scenes/Enemies/fishing_spider.tscn", "Fishing Spider", "Watch for shadows under the ice"],
 	"ogre": ["res://Scenes/Enemies/ogre_spider.tscn", "Ogre-Faced Spider", "If a shadow has eyes, move. Or slam it"],
+	"molting": ["res://Scenes/Enemies/molting_spider.tscn", "Molting Spider", "Hit him while he's soft. Don't trust the shells"],
+	"peacock": ["res://Scenes/Enemies/peacock_spider.tscn", "Peacock Spider", "His dance makes everyone stronger. Ruin it"],
+	"slingshot": ["res://Scenes/Enemies/slingshot_spider.tscn", "Slingshot Spider", "Hit it while the web is stretched"],
+	"bolas": ["res://Scenes/Enemies/bolas_spider.tscn", "Bolas Spider", "Dodge to get unstuck from the ball"],
+	"pelican": ["res://Scenes/Enemies/pelican_spider.tscn", "Pelican Spider", "Get close, where it can't reach you"],
+	"dewdrop": ["res://Scenes/Enemies/dewdrop_spider.tscn", "Dewdrop Spider", "It steals your webs. Catch it before it gets away"],
 }
 
 # Which enemies live on each floor, and how common they are. Every floor only has its own.
 # On floor 1, one new kind joins every fight, in this order
 const ROSTERS := {
-	"Mossy Den": {"jumper": 10.0, "swarm": 2.0, "spitter": 3.5},
+	"Mossy Den": {"jumper": 10.0, "swarm": 2.0, "spitter": 3.5, "peacock": 2.0},
 	"Old Burrow": {"trapdoor": 4.0, "wheel": 4.5, "cellar": 3.0, "ogre": 3.0},
-	"Cold Hollow": {"bell": 6.0, "mirror": 5.0, "fishing": 4.0},
-	# These are all borrowed. The Nest doesn't have its own spiders yet
-	"The Nest": {"jumper": 8.0, "trapdoor": 3.5, "spitter": 5.0, "swarm": 2.0, "wheel": 1.5, "cellar": 1.5},
+	"Cold Hollow": {"bell": 6.0, "mirror": 5.0, "fishing": 4.0, "molting": 3.0},
+	"The Nest": {"slingshot": 6.0, "bolas": 3.5, "pelican": 4.0, "dewdrop": 2.0},
 }
 
 var met := {}
@@ -125,7 +130,8 @@ var new_this_wave := false
 var coming := {}   # how many of each are still climbing out
 
 # No more than this many at once
-const MOST := {"trapdoor": 5, "wheel": 4, "cellar": 3, "bell": 4, "mirror": 3, "fishing": 3, "ogre": 2}
+const MOST := {"trapdoor": 5, "wheel": 4, "cellar": 3, "bell": 4, "mirror": 3, "fishing": 3, "ogre": 2,
+	"molting": 2, "peacock": 1, "slingshot": 5, "bolas": 3, "pelican": 3, "dewdrop": 2}
 
 func pick_kind() -> String:
 	var roster: Dictionary = ROSTERS[room.theme.name]

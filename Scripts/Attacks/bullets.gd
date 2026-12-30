@@ -90,6 +90,12 @@ func _physics_process(delta: float):
 		wide = room.half.x
 		tall = room.half.y
 		rocks = room.boulders
+	# The molting spider's empty shells stop them too
+	var shells := get_tree().get_nodes_in_group("shells")
+	if not shells.is_empty():
+		rocks = rocks.duplicate()
+		for one in shells:
+			rocks.append([one.global_position, 19.0 * one.size])
 
 	var here: Vector2 = player.global_position
 	# Bullets vanish at the walls. The test scene has no walls, so there they

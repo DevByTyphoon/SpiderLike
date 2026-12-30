@@ -22,6 +22,7 @@ const MOVES := {
 	"hooked": ["Catch of the Day!", 20],
 	"pop": ["POP QUIZ", 5],
 	"hang": ["HANG IN THERE", 25.0],
+	"molts": ["NUTS AND MOLTS", 25.0],
 	"bite": ["Bite", 9.0],
 	"snap": ["Snap", 11.0],
 	"crunch": ["CRUNCH", 24.0],

@@ -475,6 +475,9 @@ func show_flop(age: float, left: float):
 func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 	if dead:
 		return
+	# A peacock spider is cheering for it, so it's tougher
+	if has_meta("boosted"):
+		amount = maxi(roundi(amount * 0.5), 1)
 	health -= amount
 	if elite and health > 0:
 		take_elite_hit(push, charge)
@@ -483,7 +486,7 @@ func take_damage(amount, push := Vector2.ZERO, charge := 0.0):
 	# Quick bites and needles can't stop an attack that already started.
 	# Crunches, spins, slams, lunges, and webs still can
 	var light := push != Vector2.ZERO and push.length() < 500.0 and charge < 0.2
-	if light and health > 0 and is_committed():
+	if light and health > 0 and (is_committed() or has_meta("boosted")):
 		flash_left = 0.06
 		Juice.play("enemy_hit", 1.25, -3.0)
 		Juice.burst(global_position, -push.normalized(), 5, normal_color, 30.0, 0.6)
